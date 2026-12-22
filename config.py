@@ -21,7 +21,7 @@ HOTKEY_NAMES = {"mine": "Перекласти моє повідомлення",
                 "dictate": "Диктування (тримати)"}
 DEFAULTS = {"hotkeys": {"mine": "Ctrl+Alt+PgUp", "theirs": "Ctrl+Alt+PgDown", "dictate": "Alt+Space"},
             "model": "parakeet-uk", "microphone": "",
-            "ui_language": "system"}
+            "ui_language": "system", "device": "cpu"}
 
 
 def claude():

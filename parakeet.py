@@ -8,13 +8,19 @@ BLANK, VOCAB = 8192, 8193
 
 
 class Parakeet:
-    def __init__(self, folder, threads=8):
+    def __init__(self, folder, threads=8, gpu=False):
         folder = Path(folder)
         options = onnxruntime.SessionOptions()
         options.intra_op_num_threads = threads
-        load = lambda n: onnxruntime.InferenceSession(str(folder / f"{n}.onnx"), options,
-                                                      providers=["CPUExecutionProvider"])
-        self.encoder, self.decoder, self.joint = load("encoder"), load("decoder"), load("joint")
+        def load(name, providers=()):
+            return onnxruntime.InferenceSession(str(folder / f"{name}.onnx"), options,
+                                                providers=[*providers, "CPUExecutionProvider"])
+
+        # На відеокарту — лише енкодер: декодер робить тисячі дрібних кроків, і пересилання з'їло б виграш.
+        gpu = gpu and "WebGpuExecutionProvider" in onnxruntime.get_available_providers()
+        self.encoder = load("encoder", ["WebGpuExecutionProvider"] if gpu else [])
+        self.decoder, self.joint = load("decoder"), load("joint")
+        self.on_gpu = "WebGpuExecutionProvider" in self.encoder.get_providers()
         self.mel = np.load(folder / "mel.npy")
         self.tokenizer = Tokenizer.from_file(str(folder / "tokenizer.json"))
 

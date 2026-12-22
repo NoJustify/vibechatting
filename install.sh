@@ -82,7 +82,7 @@ fi
 check_dependencies
 mkdir -p "$app" "$apps" "$conf/vibechatting"
 
-cp "$src"/{vibechatting,keys,dictate,hotkey,config,models,linux,system,settings,i18n,parakeet,convert}.py "$app/"
+cp "$src"/{vibechatting,keys,dictate,hotkey,config,models,linux,system,settings,i18n,parakeet,convert,speedtest}.py "$app/"
 cp "$src/rules.md" "$src/presets.json" "$app/"
 for file in rules.md presets.json; do
     [[ -f "$conf/vibechatting/$file" ]] || cp "$src/$file" "$conf/vibechatting/$file"

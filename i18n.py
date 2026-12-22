@@ -20,6 +20,20 @@ LANGUAGES = {
 }
 
 EN = {
+    "Встановлюю підтримку відеокарти…": "Installing GPU support…",
+    "Запускати на:": "Run on:",
+    "Процесорі": "CPU",
+    "Відеокарті": "GPU",
+    "Протестувати, що швидше": "Test which is faster",
+    "Спочатку завантажте Parakeet UK: тест працює на цій моделі.": "Download Parakeet UK first: the test uses that model.",
+    "Тестую відеокарту…": "Testing the GPU…",
+    "Тестую процесор…": "Testing the CPU…",
+    "Процесор": "CPU",
+    "Відеокарта": "GPU",
+    "{}: не вдалося запустити.": "{}: couldn't run.",
+    "{}: запуск {} с; 10 с запису — {} с, 30 с — {} с.": "{}: start {} s; 10 s of audio — {} s, 30 s — {} s.",
+    "Вибрано швидший варіант. Натисніть «Зберегти».": "The faster option is selected. Press “Save”.",
+    "Спершу натисніть «Протестувати»: це встановить підтримку відеокарти.": "Press “Test” first: it installs GPU support.",
     "Ctrl+Enter — {}, Esc — закрити": "Ctrl+Enter to {}, Esc to close",
     "Не вдалося розібрати відповідь: {}": "Couldn't parse the answer: {}",
     "«{}»: потрібна одна комбінація з Ctrl, Alt або Win.": "“{}”: needs a single combination with Ctrl, Alt or Win.",

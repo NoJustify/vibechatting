@@ -23,7 +23,7 @@ def load():
     """Повертає функцію «звук → текст» для вибраної моделі."""
     if kind == "onnx":
         from parakeet import Parakeet
-        return Parakeet(path)
+        return Parakeet(path, gpu=config.load()["device"] == "gpu")
     import torch
     from transformers import AutoModelForSpeechSeq2Seq, AutoProcessor
     processor = AutoProcessor.from_pretrained(path, local_files_only=True)

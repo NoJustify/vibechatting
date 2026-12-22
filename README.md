@@ -32,7 +32,7 @@ or Russian. The app never presses Enter.
 - About 1.1 GB of disk space afterwards. Setting it up downloads about 3 GB and temporarily needs up to 8 GB free,
   because the model is converted to ONNX on your computer.
 - About 1.5 GB of RAM while dictating.
-- No graphics card needed: it runs on the CPU, without PyTorch.
+- No graphics card needed: it runs on the CPU, without PyTorch. A GPU is optional and not always faster.
 - A microphone.
 
 Measured on an AMD Ryzen 7 7735HS (16 threads): loading the model takes under a second and transcribing 10 seconds
@@ -78,6 +78,7 @@ Open "VibeChatting" from the app menu or the tray icon:
 - hotkeys, with a check that they're free;
 - choosing and downloading the dictation model (Parakeet UK or Whisper large-v3 turbo);
 - microphone, with a test recording;
+- running dictation on the CPU or the GPU (WebGPU), with a speed test that picks the faster one;
 - your language, or "use the system language";
 - Claude Code status.
 

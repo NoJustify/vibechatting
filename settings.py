@@ -61,7 +61,7 @@ class Settings(QDialog):
         self.setWindowIcon(app_icon())
         self.setMinimumWidth(520)
         self.settings = config.load()
-        self.installer = self.recorder = self.recognizer = self.claude = None
+        self.installer = self.recorder = self.recognizer = self.claude = self.bench = None
         layout = QVBoxLayout(self)
 
         box = QGroupBox(tr("Моя мова (переклади та інтерфейс)"))
@@ -116,6 +116,19 @@ class Settings(QDialog):
         self.model_status = label()
         column.addWidget(self.model_status)
         self.group.buttonClicked.connect(self.refresh_models)
+        row = QHBoxLayout()
+        row.addWidget(QLabel(tr("Запускати на:")))
+        self.device = QComboBox()
+        self.device.addItem(tr("Процесорі"), "cpu")
+        self.device.addItem(tr("Відеокарті"), "gpu")
+        self.device.setCurrentIndex(max(0, self.device.findData(self.settings["device"])))
+        row.addWidget(self.device, 1)
+        self.speed = QPushButton(tr("Протестувати, що швидше"))
+        self.speed.clicked.connect(self.start_speed_test)
+        row.addWidget(self.speed)
+        column.addLayout(row)
+        self.speed_status = label()
+        column.addWidget(self.speed_status)
         layout.addWidget(box)
 
         box = QGroupBox(tr("Мікрофон"))
@@ -219,6 +232,53 @@ class Settings(QDialog):
                                   else tr("Не вдалося встановити: ") + self.log[-500:])
         self.refresh_models()
 
+    def start_speed_test(self):
+        if not models.installed("parakeet-uk"):
+            self.speed_status.setText(tr("Спочатку завантажте Parakeet UK: тест працює на цій моделі."))
+            return
+        self.speed.setEnabled(False)
+        self.results = {}
+        if models.gpu_ready():
+            self.measure("cpu")
+        else:
+            self.speed_status.setText(tr("Встановлюю підтримку відеокарти…"))
+            self.run_bench(sys.executable, [str(HERE / "models.py"), "gpu"], lambda code: self.measure("cpu"))
+
+    def run_bench(self, program, arguments, then):
+        self.bench = QProcess(self)
+        self.bench.finished.connect(then)
+        self.bench.start(program, arguments)
+
+    def measure(self, device):
+        self.speed_status.setText(tr("Тестую відеокарту…") if device == "gpu" else tr("Тестую процесор…"))
+        self.run_bench(str(config.VENV_PYTHON), [str(HERE / "speedtest.py"), device],
+                       lambda code: self.measured(device, code))
+
+    def measured(self, device, code):
+        try:
+            self.results[device] = json.loads(bytes(self.bench.readAllStandardOutput()).decode().splitlines()[-1])
+        except (ValueError, IndexError):
+            self.results[device] = None
+        if device == "cpu":
+            self.measure("gpu")
+            return
+        self.speed.setEnabled(True)
+        lines, total = [], {}
+        for name, label_text in (("cpu", tr("Процесор")), ("gpu", tr("Відеокарта"))):
+            r = self.results[name]
+            if not r:
+                lines.append(tr("{}: не вдалося запустити.").format(label_text))
+                continue
+            lines.append(tr("{}: запуск {} с; 10 с запису — {} с, 30 с — {} с.").format(
+                label_text, *(f"{r[key]:.2f}" for key in ("load", "10", "30"))))
+            total[name] = r["10"] + r["30"]
+        if total:
+            best = min(total, key=total.get)
+            self.device.setCurrentIndex(self.device.findData(best))
+            lines.append(tr("Вибрано швидший варіант. Натисніть «Зберегти»."))
+        self.speed_status.setText("\n".join(lines))
+        self.adjustSize()
+
     def start_test(self):
         model = config.load()["model"]
         if not models.installed(model):
@@ -272,9 +332,13 @@ class Settings(QDialog):
             self.save_status.setText(tr("Не збережено: виправте клавіші."))
             return
         self.settings = {**config.load(), "hotkeys": self.hotkeys(), "model": self.selected_model(),
+                         "device": self.device.currentData(),
                          "microphone": self.microphone.currentData(),
                          "ui_language": "system" if self.system_language.isChecked() else self.language.currentData()}
         config.save(self.settings)
+        if self.settings["device"] == "gpu" and models.installed("parakeet-uk") and not models.gpu_ready():
+            self.save_status.setText(tr("Спершу натисніть «Протестувати»: це встановить підтримку відеокарти."))
+            return
         shown = i18n.language
         i18n.reload()
         try:
@@ -308,7 +372,7 @@ class Settings(QDialog):
 
     def stop_processes(self):
         # Qt аварійно завершується, якщо знищити вікно з ще запущеним процесом.
-        for process in (self.recorder, self.recognizer, self.claude):
+        for process in (self.recorder, self.recognizer, self.claude, self.bench):
             if process and process.state() != QProcess.ProcessState.NotRunning:
                 process.blockSignals(True)
                 process.kill()

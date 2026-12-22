@@ -81,6 +81,17 @@ def convert(info, target):
         shutil.rmtree(leftover, ignore_errors=True)
 
 
+def gpu_ready():
+    return VENV_PYTHON.exists() and any((APP_DIR / "venv").glob("[Ll]ib*/**/site-packages/onnxruntime_webgpu*"))
+
+
+def install_gpu():
+    """Заміняє onnxruntime на збірку з підтримкою відеокарти (процесор вона теж уміє)."""
+    print(tr("Встановлюю підтримку відеокарти…"), flush=True)
+    run(VENV_PYTHON, "-m", "pip", "uninstall", "-q", "-y", "onnxruntime")
+    pip(VENV_PYTHON, "onnxruntime-webgpu")
+
+
 def install(model):
     info = MODELS[model]
     kind = info["kind"]
@@ -98,6 +109,6 @@ def install(model):
 
 
 if __name__ == "__main__":
-    if len(sys.argv) != 2 or sys.argv[1] not in MODELS:
-        sys.exit(f"Використання: models.py {'|'.join(MODELS)}")
-    install(sys.argv[1])
+    if len(sys.argv) != 2 or sys.argv[1] not in [*MODELS, "gpu"]:
+        sys.exit(f"Використання: models.py {'|'.join(MODELS)}|gpu")
+    install_gpu() if sys.argv[1] == "gpu" else install(sys.argv[1])
