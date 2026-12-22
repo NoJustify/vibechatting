@@ -18,7 +18,7 @@ jobs:
       - run: go install github.com/goreleaser/nfpm/v2/cmd/nfpm@v2.43.0
       - name: Зібрати .deb і .rpm
         run: |
-          VERSION=0.1.0
+          VERSION=0.1.1
           [[ "$GITHUB_REF" == refs/tags/v* ]] && VERSION="${GITHUB_REF_NAME#v}"
           mkdir -p dist
           for format in deb rpm; do
@@ -59,7 +59,7 @@ jobs:
         run: |
           $ErrorActionPreference = "Stop"
           choco install innosetup -y --no-progress
-          $version = "0.1.0"
+          $version = "0.1.1"
           if ($env:GITHUB_REF -like "refs/tags/v*") { $version = $env:GITHUB_REF_NAME.Substring(1) }
           & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" "/DVersion=$version" packaging\windows\installer.iss
           if ($LASTEXITCODE -ne 0) { throw "ISCC" }
@@ -92,7 +92,7 @@ jobs:
       - uses: actions/checkout@v4
       - name: Зібрати .dmg
         run: |
-          VERSION=0.1.0
+          VERSION=0.1.1
           [[ "$GITHUB_REF" == refs/tags/v* ]] && VERSION="${GITHUB_REF_NAME#v}"
           packaging/macos/build.sh "$VERSION"
       - name: Перевірити модулі

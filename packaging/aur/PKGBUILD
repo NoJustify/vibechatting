@@ -1,6 +1,6 @@
 # Maintainer: NoJustify <https://github.com/NoJustify>
 pkgname=vibechatting
-pkgver=0.1.0
+pkgver=0.1.1
 pkgrel=1
 pkgdesc="Chat translation and Ukrainian dictation for KDE Plasma 6 and GNOME (Wayland)"
 arch=(any)

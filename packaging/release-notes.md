@@ -1,3 +1,11 @@
+**Changes in 0.1.1**
+
+- Translations appear a few seconds sooner.
+- Linux: the keyboard permission is asked only once.
+- Images, files and passwords stay in the clipboard after using the hotkeys.
+- Dictation no longer ignores a key press while the previous one is still being processed.
+- Fixed crashes and lost settings around the microphone and the graphics card.
+
 | System | File |
 |---|---|
 | Windows 10/11 (experimental, not yet tried on a real PC) | `VibeChatting-…-windows-x64.exe` |

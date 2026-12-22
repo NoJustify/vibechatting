@@ -1,4 +1,4 @@
-# nfpm: з одного опису .deb та .rpm.  VERSION=0.1.0 nfpm package -f packaging/nfpm.yaml -p deb
+# nfpm: з одного опису .deb та .rpm.  VERSION=0.1.1 nfpm package -f packaging/nfpm.yaml -p deb
 name: vibechatting
 arch: all
 platform: linux

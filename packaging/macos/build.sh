@@ -1,5 +1,5 @@
 #!/bin/bash
-# Складає VibeChatting.app разом із Python і пакує в .dmg. Запускається на macOS:  build.sh 0.1.0
+# Складає VibeChatting.app разом із Python і пакує в .dmg. Запускається на macOS:  build.sh 0.1.1
 set -euo pipefail
 version="$1"
 python_url="https://github.com/astral-sh/python-build-standalone/releases/download/20250818/cpython-3.13.7%2B20250818-$(uname -m | sed 's/arm64/aarch64/')-apple-darwin-install_only.tar.gz"
