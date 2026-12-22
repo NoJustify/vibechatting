@@ -10,6 +10,8 @@ from pathlib import Path
 
 from gi.repository import Gio, GLib
 
+import portal
+
 CONFIG = Path(os.environ.get("XDG_CONFIG_HOME", Path.home() / ".config")) / "vibechatting"
 TOKEN = CONFIG / "portal_token"
 BUS = "org.freedesktop.portal.Desktop"
@@ -24,6 +26,7 @@ RELEASE_DELAY = 0.6  # щоб ви встигли відпустити Ctrl+Alt
 class Keyboard:
     def __init__(self, token_file=TOKEN):
         self.bus = Gio.bus_get_sync(Gio.BusType.SESSION)
+        portal.register(self.bus)
         created = self._request("CreateSession", "(a{sv})", [],
                                 {"session_handle_token": GLib.Variant("s", "p" + uuid.uuid4().hex)})
         self.session = created["session_handle"]

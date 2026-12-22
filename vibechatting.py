@@ -611,7 +611,7 @@ def paste_dictation(text, notify):
     """Вставляє надиктоване в поле й повертає в буфер обміну те, що там було."""
     try:
         # Портал відкриваємо після запису, щоб мікрофон вмикався без затримки.
-        keyboard = keys.Keyboard(CONFIG / "portal_token_dictate")
+        keyboard = keys.Keyboard()
         previous = keys.clipboard_save()
         keys.clipboard_set(text)
         keys.paste(keyboard, False)

@@ -15,8 +15,29 @@ def trigger(shortcut):
     return "+".join([MODIFIERS[m] for m in modifiers] + [KEYSYMS.get(key, key.lower() if len(key) == 1 else key)])
 
 
+_registered = False
+
+
+def register(bus):
+    """Називає програму порталу; викликати до першого звернення до нього.
+
+    Інакше ім'я залежить від того, хто нас запустив (у кожної гарячої клавіші своє, у диктування порожнє),
+    а дозвіл на керування клавіатурою прив'язаний до імені, тому система перепитує.
+    """
+    global _registered
+    if _registered:
+        return
+    _registered = True
+    try:  # ім'я має збігатися з vibechatting.desktop
+        bus.call_sync(BUS, PATH, "org.freedesktop.host.portal.Registry", "Register",
+                      GLib.Variant("(sa{sv})", ("vibechatting", {})), None, Gio.DBusCallFlags.NONE, -1, None)
+    except GLib.Error as e:
+        print(f"vibechatting: реєстрація в порталі: {e.message}")
+
+
 def request(bus, interface, method, signature, args, options, timeout=120):
     """Виклик порталу: результат приходить окремим сигналом Response."""
+    register(bus)
     token = "p" + uuid.uuid4().hex
     sender = bus.get_unique_name()[1:].replace(".", "_")
     path = f"{PATH}/request/{sender}/{token}"
@@ -46,11 +67,6 @@ def request(bus, interface, method, signature, args, options, timeout=120):
 def listen_hotkeys(shortcuts, pressed, released):
     """shortcuts: {режим: (клавіша, опис)}. Нескінченний цикл; система спитає дозвіл на клавіші."""
     bus = Gio.bus_get_sync(Gio.BusType.SESSION)
-    try:  # портал вимагає знати, яка це програма (vibechatting.desktop)
-        bus.call_sync(BUS, PATH, "org.freedesktop.host.portal.Registry", "Register",
-                      GLib.Variant("(sa{sv})", ("vibechatting", {})), None, Gio.DBusCallFlags.NONE, -1, None)
-    except GLib.Error as e:
-        print(f"vibechatting: реєстрація в порталі: {e.message}")
     session = request(bus, "GlobalShortcuts", "CreateSession", "(a{sv})", [],
                       {"session_handle_token": GLib.Variant("s", "s" + uuid.uuid4().hex)})["session_handle"]
     # Клавіша входить в ідентифікатор: інакше після зміни в налаштуваннях система лишить стару.
