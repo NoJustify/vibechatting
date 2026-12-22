@@ -35,11 +35,13 @@ def install(model):
     info = MODELS[model]
 
     def python(*args):
-        subprocess.run([str(VENV_PYTHON), *args], check=True)
+        subprocess.run([str(VENV_PYTHON), *args], check=True,
+                       creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
 
     if not libraries_ready():
         print("Встановлюю бібліотеки (PyTorch, Transformers)…", flush=True)
-        venv.create(APP_DIR / "venv", with_pip=True)
+        if not VENV_PYTHON.exists():
+            venv.create(APP_DIR / "venv", with_pip=True)
         python("-m", "pip", "install", "-q", "torch", "--index-url", "https://download.pytorch.org/whl/cpu")
         python("-m", "pip", "install", "-q", "transformers", "accelerate")
     print(f"Завантажую {info['name']} ({info['size']})…", flush=True)

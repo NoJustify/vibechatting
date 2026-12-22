@@ -5,6 +5,7 @@
 `linux.py apply` призначає клавіші з налаштувань.
 """
 import os
+import signal
 import subprocess
 import sys
 import tempfile
@@ -40,6 +41,16 @@ def microphones():
                 if not s["name"].endswith(".monitor")]
     except (ValueError, KeyError):
         return []
+
+
+def read_selection():
+    r = subprocess.run(["wl-paste", "--primary", "--no-newline", "--type", "text"],
+                       capture_output=True, timeout=3)
+    return r.stdout.decode(errors="replace").strip() if r.returncode == 0 else ""
+
+
+def stop_recording(process):
+    os.kill(process.processId(), signal.SIGINT)  # pw-record дописує заголовок WAV
 
 
 def record_command(path, microphone=""):

@@ -1,0 +1,20 @@
+name: windows
+on: [push, pull_request]
+jobs:
+  smoke:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - run: pip install PyQt6 sounddevice
+      - run: python tests/smoke_windows.py
+        env:
+          PYTHONUTF8: "1"
+      - name: Перевірити синтаксис інсталятора
+        shell: powershell
+        run: |
+          $errors = $null
+          [System.Management.Automation.Language.Parser]::ParseFile("$PWD\install.ps1", [ref]$null, [ref]$errors) | Out-Null
+          if ($errors) { $errors; exit 1 }

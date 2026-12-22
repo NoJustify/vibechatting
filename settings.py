@@ -5,21 +5,21 @@ settings.py          — відкрити вікно
 settings.py --tray   — сидіти значком у треї
 """
 import json
-import shutil
 import subprocess
 import sys
 import tempfile
+import threading
 from pathlib import Path
 
 from PyQt6.QtCore import QProcess, Qt, QTimer
 from PyQt6.QtGui import QIcon, QKeySequence
 from PyQt6.QtWidgets import (QApplication, QButtonGroup, QComboBox, QDialog, QGridLayout, QGroupBox,
                              QHBoxLayout, QKeySequenceEdit, QLabel, QMenu, QProgressBar, QPushButton,
-                             QRadioButton, QSystemTrayIcon, QVBoxLayout)
+                             QRadioButton, QStyle, QSystemTrayIcon, QVBoxLayout)
 
 import config
-import linux
 import models
+import system
 
 HERE = Path(__file__).parent
 TEST_SECONDS = 5
@@ -37,21 +37,26 @@ def hotkey_problem(hotkeys):
     """Чому ці клавіші не можна зберегти, або порожньо."""
     for mode, name in config.HOTKEY_NAMES.items():
         shortcut = hotkeys[mode]
-        if not linux.key_code(shortcut) or not any(m in shortcut for m in ("Ctrl+", "Alt+", "Meta+")):
+        if not system.key_code(shortcut) or not any(m in shortcut for m in ("Ctrl+", "Alt+", "Meta+")):
             return f"«{name}»: потрібна одна комбінація з Ctrl, Alt або Win."
         if list(hotkeys.values()).count(shortcut) > 1:
             return f"{shortcut} вибрано двічі."
-        owner = linux.hotkey_owner(shortcut)
+        owner = system.hotkey_owner(shortcut)
         if owner:
             return f"{shortcut} уже зайнята ({owner}). Виберіть іншу."
     return ""
+
+
+def app_icon():
+    fallback = QApplication.style().standardIcon(QStyle.StandardPixmap.SP_FileDialogContentsView)
+    return QIcon.fromTheme("accessories-dictionary", fallback)
 
 
 class Settings(QDialog):
     def __init__(self):
         super().__init__()
         self.setWindowTitle("VibeChatting — налаштування")
-        self.setWindowIcon(QIcon.fromTheme("accessories-dictionary"))
+        self.setWindowIcon(app_icon())
         self.setMinimumWidth(520)
         self.settings = config.load()
         self.installer = self.recorder = self.recognizer = None
@@ -102,7 +107,7 @@ class Settings(QDialog):
         column = QVBoxLayout(box)
         self.microphone = QComboBox()
         self.microphone.addItem("Системний за замовчуванням", "")
-        for source, name in linux.microphones():
+        for source, name in system.microphones():
             self.microphone.addItem(name, source)
         self.microphone.setCurrentIndex(max(0, self.microphone.findData(self.settings["microphone"])))
         column.addWidget(self.microphone)
@@ -202,7 +207,7 @@ class Settings(QDialog):
         self.audio_dir = tempfile.TemporaryDirectory()
         self.audio = str(Path(self.audio_dir.name) / "test.wav")
         self.recorder = QProcess(self)
-        self.recorder.start(*linux.record_command(self.audio, self.microphone.currentData()))
+        self.recorder.start(*system.record_command(self.audio, self.microphone.currentData()))
         if not self.recorder.waitForStarted(3000):
             self.test_status.setText("Не вдалося увімкнути мікрофон.")
             return
@@ -211,7 +216,7 @@ class Settings(QDialog):
         QTimer.singleShot(TEST_SECONDS * 1000, self.recognize)
 
     def recognize(self):
-        self.recorder.terminate()  # pw-record на SIGTERM дописує файл
+        system.stop_recording(self.recorder)
         self.recorder.waitForFinished(3000)
         self.test_status.setText("Розпізнаю…")
         self.recognizer = QProcess(self)
@@ -232,8 +237,8 @@ class Settings(QDialog):
         self.audio_dir.cleanup()
 
     def check_claude(self):
-        claude = shutil.which("claude") or str(Path.home() / ".local/bin/claude")
-        if not Path(claude).exists():
+        claude = config.claude()
+        if not claude:
             self.claude_status.setText("Не встановлений. Встановіть Claude Code і запустіть «claude», щоб увійти.")
             return
         self.claude = QProcess(self)
@@ -250,7 +255,7 @@ class Settings(QDialog):
                          "microphone": self.microphone.currentData()}
         config.save(self.settings)
         try:
-            linux.apply_hotkeys(self.settings["hotkeys"])
+            system.apply_hotkeys(self.settings["hotkeys"])
         except (OSError, subprocess.CalledProcessError) as e:
             self.save_status.setText(f"Збережено, але клавіші не призначені: {e}")
             return
@@ -272,7 +277,7 @@ class Settings(QDialog):
 
 def tray(app):
     app.setQuitOnLastWindowClosed(False)
-    icon = QSystemTrayIcon(QIcon.fromTheme("accessories-dictionary"), app)
+    icon = QSystemTrayIcon(app_icon(), app)
     icon.setToolTip("VibeChatting")
 
     def open_settings():
@@ -281,10 +286,17 @@ def tray(app):
 
     menu = QMenu()
     menu.addAction("Налаштування", open_settings)
-    menu.addAction("Прибрати значок", app.quit)
+    menu.addAction("Вийти" if sys.platform == "win32" else "Прибрати значок", app.quit)
     icon.setContextMenu(menu)
     icon.activated.connect(lambda reason: reason == QSystemTrayIcon.ActivationReason.Trigger and open_settings())
     icon.show()
+    if sys.platform == "win32":  # у Linux клавіші тримають KDE та hotkey.py
+        errors = []
+        threading.Thread(target=system.listen_hotkeys, args=(errors.append,), daemon=True).start()
+        # Сповіщення показує головний потік: значком з іншого потоку користуватися не можна.
+        show = QTimer(app, interval=500)
+        show.timeout.connect(lambda: errors and icon.showMessage("VibeChatting", errors.pop(0)))
+        show.start()
     return app.exec()
 
 

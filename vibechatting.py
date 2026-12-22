@@ -10,23 +10,22 @@ vibechatting.py dictate — голос → текст у поле під кур�
 import base64
 import json
 import os
-import shutil
-import signal
 import subprocess
 import sys
 import tempfile
+import threading
 from pathlib import Path
 
-from PyQt6.QtCore import QProcess, QProcessEnvironment, QSocketNotifier, Qt, QTimer
+from PyQt6.QtCore import QProcess, QProcessEnvironment, Qt, QTimer
 from PyQt6.QtGui import QKeySequence, QShortcut
 from PyQt6.QtWidgets import (QApplication, QHBoxLayout, QLabel, QLineEdit,
                              QPlainTextEdit, QPushButton, QVBoxLayout, QWidget,
                              QComboBox, QInputDialog)
 
 import config
-import keys
-import linux
 import models
+import system
+from system import keys
 from config import CONFIG, VENV_PYTHON
 
 MODEL = os.environ.get("VIBECHATTING_MODEL", "sonnet")
@@ -145,12 +144,6 @@ def claude_env():
     return env
 
 
-def read_selection():
-    r = subprocess.run(["wl-paste", "--primary", "--no-newline", "--type", "text"],
-                       capture_output=True, timeout=3)
-    return r.stdout.decode(errors="replace").strip() if r.returncode == 0 else ""
-
-
 def get_text(mode):
     """Повертає (клавіатура, текст, чи_взято_все_поле).
 
@@ -168,7 +161,7 @@ def get_text(mode):
             return None, keys.copy_selection(keys.Keyboard()), False
         except Exception as e:
             print(f"vibechatting: виділення через Ctrl+C недоступне: {e}", file=sys.stderr)
-    return None, read_selection(), False
+    return None, system.read_selection(), False
 
 
 class Window(QWidget):
@@ -280,7 +273,7 @@ class Window(QWidget):
         self.audio_dir = tempfile.TemporaryDirectory(dir=os.environ.get("XDG_RUNTIME_DIR"))
         self.audio = str(Path(self.audio_dir.name) / "speech.wav")
         self.recorder = QProcess(self)
-        self.recorder.start(*linux.record_command(self.audio, config.load()["microphone"]))
+        self.recorder.start(*system.record_command(self.audio, config.load()["microphone"]))
         if not self.recorder.waitForStarted(3000):
             self.status.setText("Не вдалося увімкнути мікрофон.")
             return
@@ -302,7 +295,7 @@ class Window(QWidget):
         recorder, self.recorder = self.recorder, None
         if recorder and recorder.state() != QProcess.ProcessState.NotRunning:
             # SIGINT, щоб pw-record дописав заголовок WAV.
-            os.kill(recorder.processId(), signal.SIGINT)
+            system.stop_recording(recorder)
             if not recorder.waitForFinished(3000):
                 recorder.kill()
 
@@ -416,7 +409,7 @@ class Window(QWidget):
         self.proc.setWorkingDirectory(tempfile.gettempdir())
         self.proc.finished.connect(self.on_finished)
         self.proc.errorOccurred.connect(self.on_error)
-        self.proc.start(shutil.which("claude") or str(Path.home() / ".local/bin/claude"), claude_args())
+        self.proc.start(config.claude() or "claude", claude_args())
         self.proc.write(build_message(task, self.selected, self.screenshot, extra).encode())
         self.proc.closeWriteChannel()
         self.timer.start()
@@ -493,7 +486,7 @@ class Window(QWidget):
         text = self.output_box().toPlainText().strip()
         if not text or self.proc:
             return
-        subprocess.run(["wl-copy"], input=text.encode(), timeout=3)
+        keys.clipboard_set(text)
         self.accepted = True
         self.close()
 
@@ -570,7 +563,7 @@ class DictationWindow(Window):
 def dictation_main():
     """Пише, доки служба hotkey.py не закриє stdin (клавіші відпущено)."""
     def notify(text):
-        linux.notify("Диктування", text)
+        system.notify("Диктування", text)
 
     if not models.installed(config.load()["model"]):
         notify("Модель не встановлена: виберіть її в налаштуваннях VibeChatting.")
@@ -582,12 +575,16 @@ def dictation_main():
     window.start_dictation()
 
     def release():
-        released.setEnabled(False)
+        released.stop()
         # Трохи дописуємо, щоб не обрізати кінець останнього слова.
         QTimer.singleShot(250, window.stop_dictation)
 
-    released = QSocketNotifier(sys.stdin.fileno(), QSocketNotifier.Type.Read)
-    released.activated.connect(release)
+    # Потік, а не QSocketNotifier: той не вміє стежити за каналом у Windows.
+    closed = threading.Event()
+    threading.Thread(target=lambda: (sys.stdin.read(), closed.set()), daemon=True).start()
+    released = QTimer(interval=30)
+    released.timeout.connect(lambda: closed.is_set() and release())
+    released.start()
     app.exec()
     if window.accepted:
         # Портал відкриваємо після запису, щоб мікрофон вмикався без затримки.
@@ -612,21 +609,22 @@ def main():
         whole = False
     elif mode == "mine" and not selected:
         hint = "Поставте курсор у поле з текстом." if mode == "mine" else "Спочатку виділіть текст."
-        linux.notify("VibeChatting", hint)
+        system.notify("VibeChatting", hint)
         return
     # Якщо курсор був не в полі, Ctrl+A захоплює всю сторінку: таке не надсилаємо.
     if whole and len(selected) > MAX_FIELD:
-        linux.notify("VibeChatting", "Забагато тексту: курсор точно в полі вводу?")
-        return
-    # Знімок робимо до появи нашого вікна, щоб у кадрі був чат.
-    screenshot = linux.screenshot()
-    if not selected and not screenshot and mode == "theirs":
-        linux.notify("VibeChatting", "Не вдалося зняти вікно. Виділіть текст.")
+        system.notify("VibeChatting", "Забагато тексту: курсор точно в полі вводу?")
         return
     app = QApplication(sys.argv)
     app.setDesktopFileName(f"vibechatting-{mode}")
+    # Знімок робимо до появи нашого вікна, щоб у кадрі був чат.
+    screenshot = system.screenshot()
+    if not selected and not screenshot and mode == "theirs":
+        system.notify("VibeChatting", "Не вдалося зняти вікно. Виділіть текст.")
+        return
     window = Window(mode, selected, screenshot, keyboard is not None)
     window.show()
+    window.activateWindow()
     if dictate:
         window.start_dictation()
     else:

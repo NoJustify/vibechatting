@@ -1,4 +1,4 @@
-# Цілі для Linux (KDE Plasma). Windows і macOS з'являться разом зі своїми модулями.
+# Цілі для Linux (KDE Plasma). У Windows замість make — install.ps1.
 .PHONY: help install dictation settings uninstall check dist
 
 help:  ## показати цілі
@@ -22,4 +22,4 @@ check:  ## перевірити синтаксис
 
 dist: check  ## архів для релізу в dist/
 	@mkdir -p dist
-	tar czf dist/vibechatting.tar.gz --transform 's,^,vibechatting/,' *.py install.sh Makefile rules.md presets.json README.md LICENSE
+	tar czf dist/vibechatting.tar.gz --transform 's,^,vibechatting/,' *.py install.sh install.ps1 tests Makefile rules.md presets.json README.md LICENSE
