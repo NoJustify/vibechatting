@@ -8,8 +8,6 @@ import wave
 from pathlib import Path
 
 import numpy as np
-import torch
-from transformers import AutoModelForSpeechSeq2Seq, AutoModelForTDT, AutoProcessor
 
 import config
 import models
@@ -19,9 +17,28 @@ CHUNK = 30 * 16000
 
 name = config.load()["model"]
 kind, path = models.MODELS[name]["kind"], models.folder(name)
-processor = AutoProcessor.from_pretrained(path, local_files_only=True)
-loader = AutoModelForTDT if kind == "parakeet" else AutoModelForSpeechSeq2Seq
-model = loader.from_pretrained(path, local_files_only=True, dtype=torch.float32).eval()
+
+
+def load():
+    """Повертає функцію «звук → текст» для вибраної моделі."""
+    if kind == "onnx":
+        from parakeet import Parakeet
+        return Parakeet(path)
+    import torch
+    from transformers import AutoModelForSpeechSeq2Seq, AutoProcessor
+    processor = AutoProcessor.from_pretrained(path, local_files_only=True)
+    model = AutoModelForSpeechSeq2Seq.from_pretrained(path, local_files_only=True, dtype=torch.float32).eval()
+
+    def run(audio):
+        inputs = processor(audio, sampling_rate=16000, return_tensors="pt")
+        with torch.inference_mode():
+            output = model.generate(**inputs, return_dict_in_generate=True, language="uk", task="transcribe")
+        return processor.batch_decode(output.sequences, skip_special_tokens=True)[0].strip()
+
+    return run
+
+
+model = load()
 
 
 def cut_points(audio):
@@ -40,11 +57,7 @@ def transcribe(audio):
     # Тиша або випадковий дотик до клавіш.
     if len(audio) < 4800 or np.abs(audio).max() < 0.01:
         return ""
-    inputs = processor(audio, sampling_rate=16000, return_tensors="pt")
-    options = {"language": "uk", "task": "transcribe"} if kind == "whisper" else {}
-    with torch.inference_mode():
-        output = model.generate(**inputs, return_dict_in_generate=True, **options)
-    return processor.batch_decode(output.sequences, skip_special_tokens=True)[0].strip()
+    return model(audio)
 
 
 done = {}  # готові шматки довгого запису, щоб не розпізнавати їх щоразу наново

@@ -29,14 +29,15 @@ or Russian. The app never presses Enter.
 - Linux: KDE Plasma 6 on Wayland (tested on Arch Linux). Windows 10/11 with Python 3.11+ (experimental).
 
 **Dictation** (optional), with the default Parakeet UK model
-- About 4 GB of free disk space: 2.4 GB model and 1.6 GB libraries (measured on Linux).
-- Up to 3 GB of RAM while dictating; 8 GB in the computer is a sensible minimum.
-- No graphics card needed: it runs on the CPU.
+- About 1.1 GB of disk space afterwards. Setting it up downloads about 3 GB and temporarily needs up to 8 GB free,
+  because the model is converted to ONNX on your computer.
+- About 1.5 GB of RAM while dictating.
+- No graphics card needed: it runs on the CPU, without PyTorch.
 - A microphone.
 
-Measured on an AMD Ryzen 7 7735HS (16 threads): loading the model and transcribing 10 seconds of audio takes
-about 6 seconds, most of it loading, which happens while you speak. A slower processor will take longer.
-The Whisper model has not been measured.
+Measured on an AMD Ryzen 7 7735HS (16 threads): loading the model takes under a second and transcribing 10 seconds
+of audio about half a second (test signals, not speech). A slower processor will take longer.
+The Whisper model needs PyTorch (about 1.6 GB more) and has not been measured.
 
 ## Installation (Linux)
 
@@ -47,7 +48,7 @@ make install
 Other targets: `make help`.
 
 The installer checks dependencies (on Arch it offers to install missing ones), assigns the hotkeys and starts the dictation service.
-It asks whether to set up dictation: that's about 3.5 GB (PyTorch, Transformers and the model).
+It asks whether to set up dictation: about 3 GB to download and a few minutes to convert.
 To install it right away: `make dictation`.
 
 On first run the system asks you to allow keyboard control. If a hotkey is already taken (KRunner holds `Alt+Space`

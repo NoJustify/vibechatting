@@ -82,7 +82,7 @@ fi
 check_dependencies
 mkdir -p "$app" "$apps" "$conf/vibechatting"
 
-cp "$src"/{vibechatting,keys,dictate,hotkey,config,models,linux,system,settings,i18n}.py "$app/"
+cp "$src"/{vibechatting,keys,dictate,hotkey,config,models,linux,system,settings,i18n,parakeet,convert}.py "$app/"
 cp "$src/rules.md" "$src/presets.json" "$app/"
 for file in rules.md presets.json; do
     [[ -f "$conf/vibechatting/$file" ]] || cp "$src/$file" "$conf/vibechatting/$file"
@@ -91,7 +91,7 @@ done
 # Розпізнавання мови. Модель і клавіші далі можна змінити у вікні налаштувань.
 dictation="${1:-}"
 if [[ -z "$dictation" && ! -d "$app/models/parakeet-uk" ]] &&
-    ask "Встановити диктування (завантажиться близько 3,5 ГБ)?"; then
+    ask "Встановити диктування (завантажиться близько 3 ГБ, на диску залишиться близько 1 ГБ)?"; then
     dictation=--dictation
 fi
 if [[ "$dictation" == "--dictation" ]]; then

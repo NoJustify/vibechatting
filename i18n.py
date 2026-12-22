@@ -106,7 +106,9 @@ EN = {
     "Не вдалося встановити: ": "Installation failed: ",
     "✓ Встановлений, вхід виконано.": "✓ Installed and signed in.",
     "Встановлений, але вхід не виконано: запустіть «claude» у терміналі.": "Installed but not signed in: run “claude” in a terminal.",
-    "Встановлюю бібліотеки (PyTorch, Transformers)…": "Installing libraries (PyTorch, Transformers)…",
+    "Встановлюю бібліотеки…": "Installing libraries…",
+    "Готую перетворення моделі (тимчасово ≈2 ГБ бібліотек)…": "Preparing model conversion (≈2 GB of temporary libraries)…",
+    "Перетворюю модель (кілька хвилин)…": "Converting the model (a few minutes)…",
     "іншою програмою або Windows": "another program or Windows",
 }
 

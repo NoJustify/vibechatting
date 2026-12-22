@@ -1,6 +1,6 @@
 ﻿# Встановлює VibeChatting у Windows 10/11.
 #   .\install.ps1              — встановити або оновити
-#   .\install.ps1 -Dictation   — разом із моделлю диктування (≈3,5 ГБ)
+#   .\install.ps1 -Dictation   — разом із моделлю диктування (≈3 ГБ завантаження, ≈1 ГБ на диску)
 #   .\install.ps1 -Remove      — прибрати (правила в %APPDATA%\vibechatting лишаються)
 param([switch]$Dictation, [switch]$Remove)
 $ErrorActionPreference = "Stop"
@@ -35,7 +35,7 @@ if (-not (Test-Path $python)) { py -3 -m venv (Join-Path $app "venv"); Assert-Ok
 & $python -m pip install -q PyQt6 sounddevice
 Assert-Ok "встановити PyQt6 і sounddevice"
 
-$files = "vibechatting", "system", "winkeys", "windows", "record", "dictate", "config", "models", "settings", "i18n"
+$files = "vibechatting", "system", "winkeys", "windows", "record", "dictate", "config", "models", "settings", "i18n", "parakeet", "convert"
 foreach ($file in $files) { Copy-Item (Join-Path $PSScriptRoot "$file.py") $app -Force }
 foreach ($file in "rules.md", "presets.json") {
     Copy-Item (Join-Path $PSScriptRoot $file) $app -Force
