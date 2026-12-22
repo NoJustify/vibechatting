@@ -1,0 +1,37 @@
+# nfpm: з одного опису .deb та .rpm.  VERSION=0.1.0 nfpm package -f packaging/nfpm.yaml -p deb
+name: vibechatting
+arch: all
+platform: linux
+version: ${VERSION}
+maintainer: NoJustify <https://github.com/NoJustify>
+description: Chat translation and Ukrainian dictation for KDE Plasma 6 (Wayland).
+homepage: https://github.com/NoJustify/vibechatting
+license: MIT
+contents:
+  - {src: ./vibechatting.py, dst: /usr/share/vibechatting/vibechatting.py}
+  - {src: ./system.py, dst: /usr/share/vibechatting/system.py}
+  - {src: ./keys.py, dst: /usr/share/vibechatting/keys.py}
+  - {src: ./linux.py, dst: /usr/share/vibechatting/linux.py}
+  - {src: ./dictate.py, dst: /usr/share/vibechatting/dictate.py}
+  - {src: ./hotkey.py, dst: /usr/share/vibechatting/hotkey.py}
+  - {src: ./config.py, dst: /usr/share/vibechatting/config.py}
+  - {src: ./models.py, dst: /usr/share/vibechatting/models.py}
+  - {src: ./settings.py, dst: /usr/share/vibechatting/settings.py}
+  - {src: ./i18n.py, dst: /usr/share/vibechatting/i18n.py}
+  - {src: ./parakeet.py, dst: /usr/share/vibechatting/parakeet.py}
+  - {src: ./convert.py, dst: /usr/share/vibechatting/convert.py}
+  - {src: ./speedtest.py, dst: /usr/share/vibechatting/speedtest.py}
+  - {src: ./rules.md, dst: /usr/share/vibechatting/rules.md}
+  - {src: ./presets.json, dst: /usr/share/vibechatting/presets.json}
+  - {src: ./packaging/linux/vibechatting, dst: /usr/bin/vibechatting, file_info: {mode: 0755}}
+  - {src: ./packaging/linux/vibechatting.desktop, dst: /usr/share/applications/vibechatting.desktop}
+  - {src: ./packaging/linux/vibechatting-autostart.desktop, dst: /etc/xdg/autostart/vibechatting.desktop}
+  - {src: ./packaging/linux/vibechatting-hotkey.service, dst: /usr/lib/systemd/user/vibechatting-hotkey.service}
+  - {src: ./LICENSE, dst: /usr/share/licenses/vibechatting/LICENSE}
+overrides:
+  deb:
+    depends: [python3, python3-pyqt6, python3-gi, python3-venv, wl-clipboard, kde-spectacle,
+              pipewire-bin, pulseaudio-utils, libnotify-bin, libkf6config-bin, libkf6service-bin]
+  rpm:
+    depends: [python3, python3-pyqt6, python3-gobject, wl-clipboard, spectacle,
+              pipewire-utils, pulseaudio-utils, libnotify, kf6-kconfig, kf6-kservice]

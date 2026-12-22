@@ -415,6 +415,7 @@ def main():
     app = QApplication(sys.argv)
     app.setApplicationName("VibeChatting")
     app.setDesktopFileName("vibechatting")
+    system.setup()
     if "--tray" in sys.argv:
         sys.exit(tray(app))
     app.settings_window = Settings()

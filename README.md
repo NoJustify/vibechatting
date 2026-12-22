@@ -39,7 +39,13 @@ Measured on an AMD Ryzen 7 7735HS (16 threads): loading the model takes under a 
 of audio about half a second (test signals, not speech). A slower processor will take longer.
 The Whisper model needs PyTorch (about 1.6 GB more) and has not been measured.
 
-## Installation (Linux)
+## Download
+
+Ready-made packages are on the [Releases](https://github.com/NoJustify/vibechatting/releases) page: `.exe` for Windows,
+`.deb` and `.rpm` for Linux with KDE Plasma 6. For Arch there is a [PKGBUILD](packaging/aur/PKGBUILD).
+After installing, open VibeChatting from the app menu. There is no macOS version yet.
+
+## Installation from source (Linux)
 
 ```bash
 make install

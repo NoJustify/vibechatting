@@ -91,7 +91,7 @@ def apply_hotkeys(hotkeys):
         desktop = f"vibechatting-{mode}.desktop"
         (apps / desktop).write_text(
             f"[Desktop Entry]\nType=Application\nName={tr(name)}\n"
-            f'Exec=/usr/bin/python3 "{config.APP_DIR / "vibechatting.py"}" {mode}\n'
+            f'Exec=/usr/bin/python3 "{Path(__file__).with_name("vibechatting.py")}" {mode}\n'
             f"Icon=accessories-dictionary\nNoDisplay=true\nStartupNotify=false\nX-KDE-Shortcuts={shortcut}\n",
             encoding="utf-8")
         subprocess.run(["kwriteconfig6", "--file", "kglobalshortcutsrc", "--group", "services",
@@ -106,6 +106,19 @@ def apply_hotkeys(hotkeys):
         except Exception:
             pass  # дії ще не зареєстровано: KDE візьме клавішу з файлу
     subprocess.run(["systemctl", "--user", "restart", SERVICE_UNIT], capture_output=True)
+
+
+def setup():
+    """Для встановлення пакетом (.deb, .rpm, AUR): усе, що залежить від користувача, робиться при запуску."""
+    if not str(Path(__file__).resolve()).startswith("/usr/"):
+        return  # встановлено через install.sh: він усе зробив сам
+    config.CONFIG.mkdir(parents=True, exist_ok=True)
+    for name in ("rules.md", "presets.json"):
+        if not (config.CONFIG / name).exists():
+            (config.CONFIG / name).write_bytes(Path(__file__).with_name(name).read_bytes())
+    subprocess.run(["systemctl", "--user", "daemon-reload"], capture_output=True)
+    subprocess.run(["systemctl", "--user", "enable", SERVICE_UNIT], capture_output=True)
+    apply_hotkeys(config.load()["hotkeys"])
 
 
 if __name__ == "__main__":

@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=VibeChatting
+Comment=Chat translation and Ukrainian dictation
+Exec=vibechatting --tray
+Icon=accessories-dictionary
+Categories=Utility;
+StartupNotify=false

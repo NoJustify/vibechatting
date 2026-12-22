@@ -10,7 +10,7 @@ from pathlib import Path
 import config
 from i18n import tr
 
-__all__ = ["notify", "screenshot", "microphones", "record_command", "stop_recording", "read_selection",
+__all__ = ["setup", "notify", "screenshot", "microphones", "record_command", "stop_recording", "read_selection",
            "key_code", "hotkey_owner", "apply_hotkeys", "listen_hotkeys"]
 
 # Інакше дочірні процеси пишуть українською в кодуванні системи.
@@ -52,6 +52,10 @@ def hotkey_owner(shortcut):
         return tr("іншою програмою або Windows")
     user32.UnregisterHotKey(None, 0xB000)
     return ""
+
+
+def setup():
+    pass  # ярлики створює інсталятор, клавіші тримає значок у треї
 
 
 def apply_hotkeys(hotkeys):

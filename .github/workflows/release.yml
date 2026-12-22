@@ -1,0 +1,95 @@
+name: release
+# Тег v* — зібрати й опублікувати реліз. Зміни пакування в main — лише зібрати й перевірити.
+on:
+  push:
+    tags: ["v*"]
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  linux:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: stable
+          cache: false
+      - run: go install github.com/goreleaser/nfpm/v2/cmd/nfpm@v2.43.0
+      - name: Зібрати .deb і .rpm
+        run: |
+          VERSION=0.1.0
+          [[ "$GITHUB_REF" == refs/tags/v* ]] && VERSION="${GITHUB_REF_NAME#v}"
+          mkdir -p dist
+          for format in deb rpm; do
+            VERSION="$VERSION" "$(go env GOPATH)/bin/nfpm" package -f packaging/nfpm.yaml -p "$format" -t dist/
+          done
+      - name: Перевірити, що залежності ставляться (Debian і Fedora)
+        run: |
+          check='cd /usr/share/vibechatting && QT_QPA_PLATFORM=offscreen python3 -B -c "import settings, vibechatting; from gi.repository import Gio"'
+          docker run --rm -v "$PWD/dist:/dist" debian:trixie sh -ec "apt-get update -qq && apt-get install -y -qq /dist/*.deb >/dev/null && $check"
+          docker run --rm -v "$PWD/dist:/dist" fedora:latest sh -ec "dnf install -y -q /dist/*.rpm >/dev/null && $check"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: linux
+          path: dist/*
+
+  windows:
+    runs-on: windows-latest
+    env:
+      PYTHON_VERSION: "3.13.7"
+    steps:
+      - uses: actions/checkout@v4
+      - name: Скласти програму разом із Python
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          nuget install python -Version $env:PYTHON_VERSION -OutputDirectory nuget -ExcludeVersion
+          New-Item -ItemType Directory -Force dist\app | Out-Null
+          Copy-Item nuget\python\tools dist\app\python -Recurse
+          dist\app\python\python.exe -m pip install --no-warn-script-location PyQt6 sounddevice
+          if ($LASTEXITCODE -ne 0) { throw "pip" }
+          foreach ($f in "vibechatting","system","winkeys","windows","record","dictate","config","models","settings","i18n","parakeet","convert","speedtest") {
+            Copy-Item "$f.py" dist\app
+          }
+          Copy-Item rules.md, presets.json, LICENSE dist\app
+      - name: Зібрати інсталятор
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          choco install innosetup -y --no-progress
+          $version = "0.1.0"
+          if ($env:GITHUB_REF -like "refs/tags/v*") { $version = $env:GITHUB_REF_NAME.Substring(1) }
+          & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" "/DVersion=$version" packaging\windows\installer.iss
+          if ($LASTEXITCODE -ne 0) { throw "ISCC" }
+      - name: Встановити й перевірити
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          $setup = (Get-Item dist\*.exe).FullName
+          Start-Process $setup "/VERYSILENT /SUPPRESSMSGBOXES" -Wait
+          $app = "$env:LOCALAPPDATA\Programs\VibeChatting"
+          Set-Location $app
+          $env:PYTHONUTF8 = "1"
+          & "$app\python\python.exe" -B -c "import settings, vibechatting, sounddevice, venv, ensurepip"
+          if ($LASTEXITCODE -ne 0) { throw "встановлена програма не запускається" }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows
+          path: dist/*.exe
+
+  publish:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [linux, windows]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+      - run: gh release create "$GITHUB_REF_NAME" dist/* --title "VibeChatting ${GITHUB_REF_NAME#v}" --notes-file packaging/release-notes.md
+        env:
+          GH_TOKEN: ${{ github.token }}

@@ -1,0 +1,25 @@
+# Maintainer: NoJustify <https://github.com/NoJustify>
+pkgname=vibechatting
+pkgver=0.1.0
+pkgrel=1
+pkgdesc="Chat translation and Ukrainian dictation for KDE Plasma 6 (Wayland)"
+arch=(any)
+url="https://github.com/NoJustify/vibechatting"
+license=(MIT)
+depends=(python python-pyqt6 python-gobject wl-clipboard spectacle pipewire-audio libpulse libnotify kconfig kservice)
+optdepends=('claude-code: translation')
+source=("$pkgname-$pkgver.tar.gz::$url/archive/refs/tags/v$pkgver.tar.gz")
+sha256sums=(SKIP)
+
+package() {
+    cd "$pkgname-$pkgver"
+    for f in vibechatting system keys linux dictate hotkey config models settings i18n parakeet convert speedtest; do
+        install -Dm644 "$f.py" "$pkgdir/usr/share/$pkgname/$f.py"
+    done
+    install -Dm644 -t "$pkgdir/usr/share/$pkgname" rules.md presets.json
+    install -Dm755 packaging/linux/vibechatting "$pkgdir/usr/bin/vibechatting"
+    install -Dm644 packaging/linux/vibechatting.desktop "$pkgdir/usr/share/applications/vibechatting.desktop"
+    install -Dm644 packaging/linux/vibechatting-autostart.desktop "$pkgdir/etc/xdg/autostart/vibechatting.desktop"
+    install -Dm644 -t "$pkgdir/usr/lib/systemd/user" packaging/linux/vibechatting-hotkey.service
+    install -Dm644 -t "$pkgdir/usr/share/licenses/$pkgname" LICENSE
+}

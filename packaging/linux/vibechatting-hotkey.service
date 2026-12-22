@@ -1,0 +1,11 @@
+[Unit]
+Description=VibeChatting: dictation while the key is held
+PartOf=graphical-session.target
+After=graphical-session.target
+
+[Service]
+ExecStart=/usr/bin/python3 /usr/share/vibechatting/hotkey.py
+Restart=on-failure
+
+[Install]
+WantedBy=graphical-session.target
