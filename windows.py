@@ -8,6 +8,7 @@ from ctypes import wintypes
 from pathlib import Path
 
 import config
+from i18n import tr
 
 __all__ = ["notify", "screenshot", "microphones", "record_command", "stop_recording", "read_selection",
            "key_code", "hotkey_owner", "apply_hotkeys", "listen_hotkeys"]
@@ -48,7 +49,7 @@ def hotkey_owner(shortcut):
         return ""  # це наші власні, їх уже тримає значок у треї
     modifiers, key = parse(shortcut)
     if not user32.RegisterHotKey(None, 0xB000, modifiers, key):
-        return "іншою програмою або Windows"
+        return tr("іншою програмою або Windows")
     user32.UnregisterHotKey(None, 0xB000)
     return ""
 
@@ -71,7 +72,7 @@ def listen_hotkeys(on_error):
                 user32.UnregisterHotKey(None, number)
                 parsed = parse(hotkeys[mode])
                 if not parsed or not user32.RegisterHotKey(None, number, parsed[0] | NOREPEAT, parsed[1]):
-                    on_error(f"Клавіша {hotkeys[mode]} зайнята. Виберіть іншу в налаштуваннях.")
+                    on_error(tr("Клавіша {} зайнята. Виберіть іншу в налаштуваннях.").format(hotkeys[mode]))
         while user32.PeekMessageW(ctypes.byref(message), None, 0, 0, PM_REMOVE):
             if message.message != WM_HOTKEY:
                 continue

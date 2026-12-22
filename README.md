@@ -3,7 +3,8 @@
 Chat translation and Ukrainian dictation for KDE Plasma 6 (Wayland) and Windows (experimental).
 [Claude Code](https://claude.com/claude-code) translates using your subscription; speech recognition runs locally.
 
-The app's interface is in Ukrainian.
+"My language" in settings (the system language by default) is what incoming translations and back-translations are shown in.
+The interface itself is available in Ukrainian and English; other languages get the English one. Dictation is Ukrainian only.
 
 | Keys | What it does |
 |---|---|
@@ -11,7 +12,9 @@ The app's interface is in Ukrainian.
 | `Ctrl+Alt+PageDown` | Translates the selected incoming message and suggests a reply. With nothing selected, replies based on a screenshot of the window |
 | `Alt+Space` (hold) | Dictation: text appears as you speak and is pasted into the field when you release |
 
-Your messages are translated from Ukrainian into English or Hebrew. The app never presses Enter.
+Your messages are translated into one of 20 languages: English, Hebrew, German, Polish, Spanish, French,
+Italian, Portuguese, Dutch, Czech, Slovak, Romanian, Lithuanian, Turkish, Arabic, Hindi, Chinese, Japanese, Korean
+or Russian. The app never presses Enter.
 
 ## What gets sent where
 
@@ -19,9 +22,23 @@ Your messages are translated from Ukrainian into English or Hebrew. The app neve
 - **Dictation:** audio is processed only on your computer.
 - To grab text, the app presses `Ctrl+C` / `Ctrl+A`. **Don't use it in a terminal:** `Ctrl+C` will interrupt the running command.
 
-## Installation (Linux)
+## Requirements
 
-You need KDE Plasma 6 and Claude Code, signed in. Tested on Arch Linux.
+**Translation**
+- [Claude Code](https://claude.com/claude-code), signed in with a subscription, and an internet connection.
+- Linux: KDE Plasma 6 on Wayland (tested on Arch Linux). Windows 10/11 with Python 3.11+ (experimental).
+
+**Dictation** (optional), with the default Parakeet UK model
+- About 4 GB of free disk space: 2.4 GB model and 1.6 GB libraries (measured on Linux).
+- Up to 3 GB of RAM while dictating; 8 GB in the computer is a sensible minimum.
+- No graphics card needed: it runs on the CPU.
+- A microphone.
+
+Measured on an AMD Ryzen 7 7735HS (16 threads): loading the model and transcribing 10 seconds of audio takes
+about 6 seconds, most of it loading, which happens while you speak. A slower processor will take longer.
+The Whisper model has not been measured.
+
+## Installation (Linux)
 
 ```bash
 make install
@@ -60,6 +77,7 @@ Open "VibeChatting" from the app menu or the tray icon:
 - hotkeys, with a check that they're free;
 - choosing and downloading the dictation model (Parakeet UK or Whisper large-v3 turbo);
 - microphone, with a test recording;
+- your language, or "use the system language";
 - Claude Code status.
 
 The keys in the table above are the defaults.

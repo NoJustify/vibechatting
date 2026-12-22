@@ -12,6 +12,7 @@ import tempfile
 from pathlib import Path
 
 import config
+from i18n import tr
 
 SERVICE_UNIT = "vibechatting-hotkey.service"
 
@@ -89,7 +90,7 @@ def apply_hotkeys(hotkeys):
         shortcut = "none" if mode == "dictate" else hotkeys[mode]
         desktop = f"vibechatting-{mode}.desktop"
         (apps / desktop).write_text(
-            f"[Desktop Entry]\nType=Application\nName={name}\n"
+            f"[Desktop Entry]\nType=Application\nName={tr(name)}\n"
             f'Exec=/usr/bin/python3 "{config.APP_DIR / "vibechatting.py"}" {mode}\n'
             f"Icon=accessories-dictionary\nNoDisplay=true\nStartupNotify=false\nX-KDE-Shortcuts={shortcut}\n",
             encoding="utf-8")

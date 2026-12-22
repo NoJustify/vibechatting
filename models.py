@@ -5,6 +5,7 @@ import sys
 import venv
 
 from config import APP_DIR, VENV_PYTHON
+from i18n import tr
 
 MODELS = {
     "parakeet-uk": {
@@ -39,12 +40,12 @@ def install(model):
                        creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
 
     if not libraries_ready():
-        print("Встановлюю бібліотеки (PyTorch, Transformers)…", flush=True)
+        print(tr("Встановлюю бібліотеки (PyTorch, Transformers)…"), flush=True)
         if not VENV_PYTHON.exists():
             venv.create(APP_DIR / "venv", with_pip=True)
         python("-m", "pip", "install", "-q", "torch", "--index-url", "https://download.pytorch.org/whl/cpu")
         python("-m", "pip", "install", "-q", "transformers", "accelerate")
-    print(f"Завантажую {info['name']} ({info['size']})…", flush=True)
+    print(tr("Завантажую {} ({})…").format(info["name"], tr(info["size"])), flush=True)
     # Лише те, що потрібно transformers: без копій ваг в інших форматах.
     python("-c", "import sys; from huggingface_hub import snapshot_download\n"
                  "snapshot_download(sys.argv[1], revision=sys.argv[2], local_dir=sys.argv[3],"

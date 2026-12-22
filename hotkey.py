@@ -11,10 +11,11 @@ from pathlib import Path
 from gi.repository import Gio, GLib
 
 import config
+from i18n import tr
 import linux
 
 KEY = linux.key_code(config.load()["hotkeys"]["dictate"])
-ACTION = ["vibechatting", "dictate", "VibeChatting", "Диктування (тримати)"]
+ACTION = ["vibechatting", "dictate", "VibeChatting", tr("Диктування (тримати)")]
 SERVICE = "org.kde.kglobalaccel"
 
 bus = Gio.bus_get_sync(Gio.BusType.SESSION)
