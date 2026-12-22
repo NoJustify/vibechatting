@@ -23,15 +23,16 @@ from PyQt6.QtWidgets import (QApplication, QHBoxLayout, QLabel, QLineEdit,
                              QPlainTextEdit, QPushButton, QVBoxLayout, QWidget,
                              QComboBox, QInputDialog)
 
+import config
 import keys
+import linux
+import models
+from config import CONFIG, VENV_PYTHON
 
-CONFIG = Path(os.environ.get("XDG_CONFIG_HOME", Path.home() / ".config")) / "vibechatting"
 MODEL = os.environ.get("VIBECHATTING_MODEL", "sonnet")
 TIMEOUT_MS = 90_000
 MAX_FIELD = 4000
 MAX_RECORD_MS = 120_000
-APP_DIR = Path.home() / ".local/share/vibechatting"
-VENV_PYTHON = APP_DIR / "venv/bin/python"
 # Мови, якими можна перекладати з української.
 LANGUAGES = {"en": "англійська", "he": "іврит"}
 LANGUAGE_LABELS = {"en": "English", "he": "עברית"}
@@ -148,18 +149,6 @@ def read_selection():
     r = subprocess.run(["wl-paste", "--primary", "--no-newline", "--type", "text"],
                        capture_output=True, timeout=3)
     return r.stdout.decode(errors="replace").strip() if r.returncode == 0 else ""
-
-
-def take_screenshot():
-    """Знімок активного вікна. Файл одразу видаляється."""
-    with tempfile.TemporaryDirectory(dir=os.environ.get("XDG_RUNTIME_DIR")) as tmp:
-        path = Path(tmp) / "chat.png"
-        try:
-            subprocess.run(["spectacle", "-b", "-n", "-a", "-o", str(path)],
-                           capture_output=True, timeout=10)
-            return path.read_bytes()
-        except (OSError, subprocess.TimeoutExpired):
-            return None
 
 
 def get_text(mode):
@@ -291,9 +280,9 @@ class Window(QWidget):
         self.audio_dir = tempfile.TemporaryDirectory(dir=os.environ.get("XDG_RUNTIME_DIR"))
         self.audio = str(Path(self.audio_dir.name) / "speech.wav")
         self.recorder = QProcess(self)
-        self.recorder.start("pw-record", ["--rate", "16000", "--channels", "1", self.audio])
+        self.recorder.start(*linux.record_command(self.audio, config.load()["microphone"]))
         if not self.recorder.waitForStarted(3000):
-            self.status.setText("Не вдалося увімкнути мікрофон (pw-record).")
+            self.status.setText("Не вдалося увімкнути мікрофон.")
             return
         # Модель завантажується, поки ви говорите.
         self.worker = QProcess(self)
@@ -581,10 +570,10 @@ class DictationWindow(Window):
 def dictation_main():
     """Пише, доки служба hotkey.py не закриє stdin (клавіші відпущено)."""
     def notify(text):
-        subprocess.run(["notify-send", "Диктування", text])
+        linux.notify("Диктування", text)
 
-    if not VENV_PYTHON.exists():
-        notify("Розпізнавання не встановлене: ./install.sh --dictation")
+    if not models.installed(config.load()["model"]):
+        notify("Модель не встановлена: виберіть її в налаштуваннях VibeChatting.")
         return
     app = QApplication(sys.argv)
     app.setDesktopFileName("vibechatting-dictate")
@@ -618,21 +607,21 @@ def main():
         sys.exit("Використання: vibechatting.py mine|theirs|dictate")
     keyboard, selected, whole = get_text(mode)
     # Порожнє поле під курсором: диктування.
-    dictate = mode == "mine" and keyboard is not None and not selected and VENV_PYTHON.exists()
+    dictate = mode == "mine" and keyboard is not None and not selected and models.installed(config.load()["model"])
     if dictate:
         whole = False
     elif mode == "mine" and not selected:
         hint = "Поставте курсор у поле з текстом." if mode == "mine" else "Спочатку виділіть текст."
-        subprocess.run(["notify-send", "VibeChatting", hint])
+        linux.notify("VibeChatting", hint)
         return
     # Якщо курсор був не в полі, Ctrl+A захоплює всю сторінку: таке не надсилаємо.
     if whole and len(selected) > MAX_FIELD:
-        subprocess.run(["notify-send", "VibeChatting", "Забагато тексту: курсор точно в полі вводу?"])
+        linux.notify("VibeChatting", "Забагато тексту: курсор точно в полі вводу?")
         return
     # Знімок робимо до появи нашого вікна, щоб у кадрі був чат.
-    screenshot = take_screenshot()
+    screenshot = linux.screenshot()
     if not selected and not screenshot and mode == "theirs":
-        subprocess.run(["notify-send", "VibeChatting", "Не вдалося зняти вікно. Виділіть текст."])
+        linux.notify("VibeChatting", "Не вдалося зняти вікно. Виділіть текст.")
         return
     app = QApplication(sys.argv)
     app.setDesktopFileName(f"vibechatting-{mode}")

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Фонова служба: поки тримаєте Alt+Пробіл, триває диктування.
+"""Фонова служба: поки тримаєте клавішу диктування, триває диктування.
 
 Ярлики .desktop у KDE не повідомляють про відпускання клавіш, тому реєструємо клавішу самі.
 Відпускання передаємо запису, закриваючи його stdin.
@@ -10,7 +10,10 @@ from pathlib import Path
 
 from gi.repository import Gio, GLib
 
-KEY = 0x08000000 | 0x20  # Alt+Пробіл (коди Qt)
+import config
+import linux
+
+KEY = linux.key_code(config.load()["hotkeys"]["dictate"])
 ACTION = ["vibechatting", "dictate", "VibeChatting", "Диктування (тримати)"]
 SERVICE = "org.kde.kglobalaccel"
 

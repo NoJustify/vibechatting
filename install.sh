@@ -71,6 +71,8 @@ if [[ "${1:-}" == "--remove" ]]; then
         apply_now "$mode" 0
         rm -f "$apps/vibechatting-$mode.desktop"
     done
+    rm -f "$apps/vibechatting.desktop" "$conf/autostart/vibechatting.desktop"
+    pkill -f "$app/settings.py" || true
     rm -rf "$app"
     kbuildsycoca6 >/dev/null 2>&1
     echo "Прибрано."
@@ -80,53 +82,42 @@ fi
 check_dependencies
 mkdir -p "$app" "$apps" "$conf/vibechatting"
 
-# Розпізнавання мови: бібліотеки та модель, ~3,5 ГБ.
+cp "$src"/{vibechatting,keys,dictate,hotkey,config,models,linux,settings}.py "$app/"
+cp "$src/rules.md" "$src/presets.json" "$app/"
+for file in rules.md presets.json; do
+    [[ -f "$conf/vibechatting/$file" ]] || cp "$src/$file" "$conf/vibechatting/$file"
+done
+
+# Розпізнавання мови. Модель і клавіші далі можна змінити у вікні налаштувань.
 dictation="${1:-}"
 if [[ -z "$dictation" && ! -d "$app/models/parakeet-uk" ]] &&
     ask "Встановити диктування (завантажиться близько 3,5 ГБ)?"; then
     dictation=--dictation
 fi
 if [[ "$dictation" == "--dictation" ]]; then
-    python3 -m venv "$app/venv"
-    "$app/venv/bin/python" -m pip install -q torch --index-url https://download.pytorch.org/whl/cpu
-    "$app/venv/bin/python" -m pip install -q transformers accelerate
-    "$app/venv/bin/python" -c 'import sys; from huggingface_hub import snapshot_download
-snapshot_download("ihnatov-yuri/parakeet-tdt-0.6b-v3-uk", revision="5c4bcfa",
-                  local_dir=sys.argv[1], ignore_patterns=["coreml/*"])' "$app/models/parakeet-uk"
+    python3 "$app/models.py" parakeet-uk
 fi
-cp "$src/vibechatting.py" "$src/keys.py" "$src/dictate.py" "$src/hotkey.py" "$app/"
-cp "$src/rules.md" "$src/presets.json" "$app/"
-for file in rules.md presets.json; do
-    [[ -f "$conf/vibechatting/$file" ]] || cp "$src/$file" "$conf/vibechatting/$file"
-done
 
-entry() { # режим, назва, клавіші
-    cat > "$apps/vibechatting-$1.desktop" <<EOF
+launcher() { # файл, аргумент
+    cat > "$1" <<EOF
 [Desktop Entry]
 Type=Application
-Name=$2
-Exec=/usr/bin/python3 "$app/vibechatting.py" $1
+Name=VibeChatting
+Comment=Клавіші, модель диктування, мікрофон
+Exec=/usr/bin/python3 "$app/settings.py" $2
 Icon=accessories-dictionary
-NoDisplay=true
+Categories=Utility;
 StartupNotify=false
-X-KDE-Shortcuts=$3
 EOF
-    shortcut "$1" "$3"
 }
+mkdir -p "$conf/autostart"
+launcher "$apps/vibechatting.desktop" ""
+launcher "$conf/autostart/vibechatting.desktop" --tray
 
-entry mine "Перекласти моє повідомлення" "Ctrl+Alt+PgUp"
-entry theirs "Перекласти чуже і відповісти" "Ctrl+Alt+PgDown"
-# Диктуванню ярлик не потрібен: клавішу тримає служба hotkey.py, бо лише так видно відпускання.
-entry dictate "Диктування в поле" none
-apply_now dictate 0
-kbuildsycoca6 >/dev/null 2>&1
-# Ctrl 0x04000000 + Alt 0x08000000 + PgUp 0x01000016 / PgDown 0x01000017
-apply_now mine $((0x0D000016))
-apply_now theirs $((0x0D000017))
 mkdir -p "$units"
 cat > "$units/vibechatting-hotkey.service" <<EOF
 [Unit]
-Description=VibeChatting: диктування, поки тримаєте Alt+Пробіл
+Description=VibeChatting: диктування, поки тримаєте клавішу
 PartOf=graphical-session.target
 After=graphical-session.target
 
@@ -137,17 +128,16 @@ Restart=on-failure
 [Install]
 WantedBy=graphical-session.target
 EOF
-# Alt+Пробіл у KDE типово належить KRunner: чужих клавіш не забираємо, лише попереджаємо.
-owner="$(busctl --user call org.kde.kglobalaccel /kglobalaccel org.kde.KGlobalAccel \
-    action i $((0x08000020)) 2>/dev/null || true)"
-if [[ "$owner" == *'"'[!\"]* && "$owner" != *'"vibechatting"'* ]]; then
-    echo "Увага: Alt+Пробіл уже зайнятий ($owner)."
-    echo "Звільніть клавішу в «Параметри системи → Клавіатурні скорочення» й запустіть скрипт знову."
-fi
 systemctl --user daemon-reload
 systemctl --user enable -q vibechatting-hotkey.service
-systemctl --user restart vibechatting-hotkey.service
+python3 "$app/linux.py" apply
+pkill -f "$app/settings.py --tray" || true
+[[ -z "${WAYLAND_DISPLAY:-}${DISPLAY:-}" ]] || setsid -f python3 "$app/settings.py" --tray >/dev/null 2>&1
+# Перший запуск у терміналі: показуємо налаштування.
+if [[ -t 0 && ! -f "$conf/vibechatting/settings.json" ]]; then
+    setsid -f python3 "$app/settings.py" >/dev/null 2>&1
+fi
 
-echo "Встановлено. Ctrl+Alt+PgUp — моє, Ctrl+Alt+PgDown — чуже, Alt+Space (тримати) — диктування."
+echo "Встановлено. Клавіші й модель: «VibeChatting» у меню програм або значок у треї."
 echo "Правила: $conf/vibechatting/rules.md"
 echo "Якщо клавіші не реагують, вийдіть із сеансу KDE та зайдіть знову."
