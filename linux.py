@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Усе, що залежить від Linux і KDE: клавіші, мікрофон, знімок вікна, сповіщення.
+"""Усе, що залежить від Linux (KDE та GNOME): клавіші, мікрофон, знімок вікна, сповіщення.
 
 Для іншої системи потрібен модуль з тими самими функціями (і свій keys.py).
 `linux.py apply` призначає клавіші з налаштувань.
@@ -10,11 +10,14 @@ import subprocess
 import sys
 import tempfile
 from pathlib import Path
+from urllib.parse import unquote, urlparse
 
 import config
 from i18n import tr
 
 SERVICE_UNIT = "vibechatting-hotkey.service"
+# У KDE є власні засоби; решта середовищ іде через портали.
+KDE = "KDE" in os.environ.get("XDG_CURRENT_DESKTOP", "").split(":")
 
 
 def notify(title, text):
@@ -22,7 +25,9 @@ def notify(title, text):
 
 
 def screenshot():
-    """Знімок активного вікна. Файл одразу видаляється."""
+    """Знімок активного вікна (поза KDE — всього екрана). Файл одразу видаляється."""
+    if not KDE:
+        return _portal_screenshot()
     with tempfile.TemporaryDirectory(dir=os.environ.get("XDG_RUNTIME_DIR")) as tmp:
         path = Path(tmp) / "chat.png"
         try:
@@ -30,6 +35,18 @@ def screenshot():
             return path.read_bytes()
         except (OSError, subprocess.TimeoutExpired):
             return None
+
+
+def _portal_screenshot():
+    try:
+        import portal
+        path = Path(unquote(urlparse(portal.screenshot_uri()).path))
+        data = path.read_bytes()
+        path.unlink(missing_ok=True)  # портал щойно створив його для нас
+        return data
+    except Exception as e:
+        print(f"vibechatting: знімок екрана недоступний: {e}", file=sys.stderr)
+        return None
 
 
 def microphones():
@@ -76,6 +93,8 @@ def _accel(method, signature, *args):
 
 def hotkey_owner(shortcut):
     """Назва чужої дії, що вже тримає клавішу, або порожньо."""
+    if not KDE:
+        return ""  # GNOME сам покаже конфлікт у вікні дозволу на клавіші
     owner = _accel("action", "(i)", key_code(shortcut))[0]
     if not owner or not owner[0] or owner[0].startswith("vibechatting"):
         return ""
@@ -83,6 +102,9 @@ def hotkey_owner(shortcut):
 
 
 def apply_hotkeys(hotkeys):
+    if not KDE:  # служба сама візьме клавіші з налаштувань, а система спитає дозвіл
+        subprocess.run(["systemctl", "--user", "restart", SERVICE_UNIT], capture_output=True)
+        return
     apps = config.APP_DIR.parent / "applications"
     apps.mkdir(parents=True, exist_ok=True)
     for mode, name in config.HOTKEY_NAMES.items():

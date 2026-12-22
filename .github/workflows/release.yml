@@ -26,7 +26,7 @@ jobs:
           done
       - name: Перевірити, що залежності ставляться (Debian і Fedora)
         run: |
-          check='cd /usr/share/vibechatting && QT_QPA_PLATFORM=offscreen python3 -B -c "import settings, vibechatting; from gi.repository import Gio"'
+          check='cd /usr/share/vibechatting && QT_QPA_PLATFORM=offscreen python3 -B -c "import settings, vibechatting, portal, hotkey; from gi.repository import Gio"'
           docker run --rm -v "$PWD/dist:/dist" debian:trixie sh -ec "apt-get update -qq && apt-get install -y -qq /dist/*.deb >/dev/null && $check"
           docker run --rm -v "$PWD/dist:/dist" fedora:latest sh -ec "dnf install -y -q /dist/*.rpm >/dev/null && $check"
       - uses: actions/upload-artifact@v4
@@ -36,6 +36,7 @@ jobs:
 
   windows:
     runs-on: windows-latest
+    timeout-minutes: 20
     env:
       PYTHON_VERSION: "3.13.7"
     steps:
@@ -67,7 +68,11 @@ jobs:
         run: |
           $ErrorActionPreference = "Stop"
           $setup = (Get-Item dist\*.exe).FullName
-          Start-Process $setup "/VERYSILENT /SUPPRESSMSGBOXES" -Wait
+          # Не Start-Process -Wait: той чекав би й на значок у треї, який запускає інсталятор.
+          $install = Start-Process $setup "/VERYSILENT /SUPPRESSMSGBOXES" -PassThru
+          if (-not $install.WaitForExit(300000)) { throw "інсталятор завис" }
+          if ($install.ExitCode -ne 0) { throw "інсталятор: $($install.ExitCode)" }
+          Get-Process python, pythonw -ErrorAction SilentlyContinue | Stop-Process -Force
           $app = "$env:LOCALAPPDATA\Programs\VibeChatting"
           Set-Location $app
           $env:PYTHONUTF8 = "1"
@@ -78,9 +83,31 @@ jobs:
           name: windows
           path: dist/*.exe
 
+  macos:
+    strategy:
+      matrix:
+        runner: [macos-latest]
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Зібрати .dmg
+        run: |
+          VERSION=0.1.0
+          [[ "$GITHUB_REF" == refs/tags/v* ]] && VERSION="${GITHUB_REF_NAME#v}"
+          packaging/macos/build.sh "$VERSION"
+      - name: Перевірити модулі
+        run: |
+          app="dist/dmg/VibeChatting.app/Contents/Resources"
+          mkdir -p smoke && cp "$app"/app/*.py smoke/ && mkdir smoke/tests && cp tests/smoke_macos.py smoke/tests/
+          PYTHONUTF8=1 "$app/python/bin/python3" -B smoke/tests/smoke_macos.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: macos
+          path: dist/*.dmg
+
   publish:
     if: startsWith(github.ref, 'refs/tags/v')
-    needs: [linux, windows]
+    needs: [linux, windows, macos]
     runs-on: ubuntu-latest
     permissions:
       contents: write

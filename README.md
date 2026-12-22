@@ -1,10 +1,14 @@
 # VibeChatting
 
-Chat translation and Ukrainian dictation for KDE Plasma 6 (Wayland) and Windows (experimental).
+Chat translation and Ukrainian dictation for Linux (KDE Plasma 6, GNOME), Windows and macOS.
+KDE is the only one tried on a real computer; GNOME, Windows and macOS are experimental.
 [Claude Code](https://claude.com/claude-code) translates using your subscription; speech recognition runs locally.
 
 "My language" in settings (the system language by default) is what incoming translations and back-translations are shown in.
 The interface itself is available in Ukrainian and English; other languages get the English one. Dictation is Ukrainian only.
+
+> **About this project.** I'm a web developer, and I built this for my own needs. It is vibe-coded: I don't know
+> Python at all. I'd love to hear your feedback, and I'll be glad if it helps someone else too.
 
 | Keys | What it does |
 |---|---|
@@ -42,8 +46,8 @@ The Whisper model needs PyTorch (about 1.6 GB more) and has not been measured.
 ## Download
 
 Ready-made packages are on the [Releases](https://github.com/NoJustify/vibechatting/releases) page: `.exe` for Windows,
-`.deb` and `.rpm` for Linux with KDE Plasma 6. For Arch there is a [PKGBUILD](packaging/aur/PKGBUILD).
-After installing, open VibeChatting from the app menu. There is no macOS version yet.
+`.dmg` for macOS, `.deb` and `.rpm` for Linux. For Arch there is a [PKGBUILD](packaging/aur/PKGBUILD).
+After installing, open VibeChatting from the app menu.
 
 ## Installation from source (Linux)
 
@@ -76,6 +80,16 @@ powershell -ExecutionPolicy Bypass -File install.ps1 -Dictation
 
 Same hotkeys and features. The tray icon holds the hotkeys: if you quit it, they stop working.
 Windows running as administrator don't accept the key presses. Uninstall: `install.ps1 -Remove`.
+
+### GNOME (experimental)
+
+Needs GNOME 48 or newer on Wayland. The system asks you to confirm the hotkeys and keyboard control.
+Instead of the active window, the whole screen is captured for translation. The tray icon needs the AppIndicator extension.
+
+### macOS (experimental)
+
+Allow Accessibility, Microphone and Screen Recording for VibeChatting. In the hotkeys, `Ctrl` means Command and `Alt` means Option.
+The whole main screen is captured for translation. The app is not notarized: right-click → Open the first time.
 
 ## Settings
 

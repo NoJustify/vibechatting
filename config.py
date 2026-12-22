@@ -9,6 +9,9 @@ if sys.platform == "win32":
     CONFIG = Path(os.environ["APPDATA"]) / "vibechatting"
     APP_DIR = Path(os.environ["LOCALAPPDATA"]) / "vibechatting"
     VENV_PYTHON = APP_DIR / "venv/Scripts/python.exe"
+elif sys.platform == "darwin":
+    CONFIG = APP_DIR = Path.home() / "Library/Application Support/vibechatting"
+    VENV_PYTHON = APP_DIR / "venv/bin/python"
 else:
     CONFIG = Path(os.environ.get("XDG_CONFIG_HOME", Path.home() / ".config")) / "vibechatting"
     APP_DIR = Path(os.environ.get("XDG_DATA_HOME", Path.home() / ".local/share")) / "vibechatting"

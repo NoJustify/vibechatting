@@ -4,7 +4,7 @@ arch: all
 platform: linux
 version: ${VERSION}
 maintainer: NoJustify <https://github.com/NoJustify>
-description: Chat translation and Ukrainian dictation for KDE Plasma 6 (Wayland).
+description: Chat translation and Ukrainian dictation for KDE Plasma 6 and GNOME (Wayland).
 homepage: https://github.com/NoJustify/vibechatting
 license: MIT
 contents:
@@ -21,6 +21,7 @@ contents:
   - {src: ./parakeet.py, dst: /usr/share/vibechatting/parakeet.py}
   - {src: ./convert.py, dst: /usr/share/vibechatting/convert.py}
   - {src: ./speedtest.py, dst: /usr/share/vibechatting/speedtest.py}
+  - {src: ./portal.py, dst: /usr/share/vibechatting/portal.py}
   - {src: ./rules.md, dst: /usr/share/vibechatting/rules.md}
   - {src: ./presets.json, dst: /usr/share/vibechatting/presets.json}
   - {src: ./packaging/linux/vibechatting, dst: /usr/bin/vibechatting, file_info: {mode: 0755}}
@@ -30,8 +31,9 @@ contents:
   - {src: ./LICENSE, dst: /usr/share/licenses/vibechatting/LICENSE}
 overrides:
   deb:
-    depends: [python3, python3-pyqt6, python3-gi, python3-venv, wl-clipboard, kde-spectacle,
-              pipewire-bin, pulseaudio-utils, libnotify-bin, libkf6config-bin, libkf6service-bin]
+    depends: [python3, python3-pyqt6, python3-gi, python3-venv, wl-clipboard,
+              pipewire-bin, pulseaudio-utils, libnotify-bin]
+    recommends: ["kde-spectacle | xdg-desktop-portal-gnome", libkf6config-bin, libkf6service-bin]
   rpm:
-    depends: [python3, python3-pyqt6, python3-gobject, wl-clipboard, spectacle,
-              pipewire-utils, pulseaudio-utils, libnotify, kf6-kconfig, kf6-kservice]
+    depends: [python3, python3-pyqt6, python3-gobject, wl-clipboard, pipewire-utils, pulseaudio-utils, libnotify]
+    recommends: ["(spectacle if plasma-workspace)", kf6-kconfig, kf6-kservice]

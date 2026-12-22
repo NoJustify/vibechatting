@@ -8,7 +8,6 @@ import json
 import subprocess
 import sys
 import tempfile
-import threading
 from pathlib import Path
 
 from PyQt6.QtCore import QProcess, Qt, QTimer
@@ -126,6 +125,9 @@ class Settings(QDialog):
         self.speed = QPushButton(tr("Протестувати, що швидше"))
         self.speed.clicked.connect(self.start_speed_test)
         row.addWidget(self.speed)
+        if sys.platform == "darwin":  # збірку для відеокарти Mac ще не перевірено
+            self.device.setEnabled(False)
+            self.speed.setEnabled(False)
         column.addLayout(row)
         self.speed_status = label()
         column.addWidget(self.speed_status)
@@ -393,21 +395,16 @@ def tray(app):
     def translate():
         i18n.reload()
         first.setText(tr("Налаштування"))
-        second.setText(tr("Вийти") if sys.platform == "win32" else tr("Прибрати значок"))
+        second.setText(tr("Вийти") if sys.platform in ("win32", "darwin") else tr("Прибрати значок"))
 
     menu.aboutToShow.connect(translate)
     first = menu.addAction(tr("Налаштування"), open_settings)
-    second = menu.addAction(tr("Вийти") if sys.platform == "win32" else tr("Прибрати значок"), app.quit)
+    second = menu.addAction(tr("Вийти") if sys.platform in ("win32", "darwin") else tr("Прибрати значок"), app.quit)
     icon.setContextMenu(menu)
     icon.activated.connect(lambda reason: reason == QSystemTrayIcon.ActivationReason.Trigger and open_settings())
     icon.show()
-    if sys.platform == "win32":  # у Linux клавіші тримають KDE та hotkey.py
-        errors = []
-        threading.Thread(target=system.listen_hotkeys, args=(errors.append,), daemon=True).start()
-        # Сповіщення показує головний потік: значком з іншого потоку користуватися не можна.
-        show = QTimer(app, interval=500)
-        show.timeout.connect(lambda: errors and icon.showMessage("VibeChatting", errors.pop(0)))
-        show.start()
+    if sys.platform in ("win32", "darwin"):  # у Linux клавіші тримають KDE чи портал та hotkey.py
+        system.start_hotkeys(app, lambda message: icon.showMessage("VibeChatting", message))
     return app.exec()
 
 

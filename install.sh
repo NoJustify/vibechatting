@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Встановлює VibeChatting і призначає клавіші в KDE Plasma 6.
+# Встановлює VibeChatting у KDE Plasma 6 або GNOME 48+.
 # ./install.sh              — встановити VibeChatting (запитає про диктування)
 # ./install.sh --dictation  — разом із диктуванням, без запитання
 # ./install.sh --remove     — прибрати (правила в ~/.config/vibechatting лишаються)
@@ -24,6 +24,8 @@ apply_now() { # режим, Qt-код клавіші (0 — прибрати)
 }
 
 units="$conf/systemd/user"
+kde=no
+[[ ":${XDG_CURRENT_DESKTOP:-}:" != *:KDE:* ]] || kde=yes
 
 usage() { sed -n '2,5s/^# //p' "$0"; }
 
@@ -36,8 +38,9 @@ ask() { # запитання; «ні», якщо скрипт запущено �
 
 check_dependencies() {
     local missing=() pair
-    for pair in python3:python wl-copy:wl-clipboard spectacle:spectacle pw-record:pipewire-audio \
-        notify-send:libnotify kwriteconfig6:kconfig kbuildsycoca6:kservice busctl:systemd; do
+    local needed=(python3:python wl-copy:wl-clipboard pw-record:pipewire-audio notify-send:libnotify busctl:systemd)
+    [[ "$kde" == no ]] || needed+=(spectacle:spectacle kwriteconfig6:kconfig kbuildsycoca6:kservice)
+    for pair in "${needed[@]}"; do
         command -v "${pair%:*}" >/dev/null || missing+=("${pair#*:}")
     done
     python3 -c 'import PyQt6.QtWidgets' 2>/dev/null || missing+=(python-pyqt6)
@@ -67,6 +70,7 @@ if [[ "${1:-}" == "--remove" ]]; then
     busctl --user call org.kde.kglobalaccel /kglobalaccel org.kde.KGlobalAccel \
         unregister ss vibechatting dictate >/dev/null 2>&1 || true
     for mode in mine theirs dictate; do
+        [[ "$kde" == yes ]] || break
         shortcut "$mode" none
         apply_now "$mode" 0
         rm -f "$apps/vibechatting-$mode.desktop"
@@ -74,7 +78,7 @@ if [[ "${1:-}" == "--remove" ]]; then
     rm -f "$apps/vibechatting.desktop" "$conf/autostart/vibechatting.desktop"
     pkill -f "$app/settings.py" || true
     rm -rf "$app"
-    kbuildsycoca6 >/dev/null 2>&1
+    [[ "$kde" == no ]] || kbuildsycoca6 >/dev/null 2>&1
     echo "Прибрано."
     exit 0
 fi
@@ -82,7 +86,7 @@ fi
 check_dependencies
 mkdir -p "$app" "$apps" "$conf/vibechatting"
 
-cp "$src"/{vibechatting,keys,dictate,hotkey,config,models,linux,system,settings,i18n,parakeet,convert,speedtest}.py "$app/"
+cp "$src"/{vibechatting,keys,dictate,hotkey,config,models,linux,system,settings,i18n,parakeet,convert,speedtest,portal}.py "$app/"
 cp "$src/rules.md" "$src/presets.json" "$app/"
 for file in rules.md presets.json; do
     [[ -f "$conf/vibechatting/$file" ]] || cp "$src/$file" "$conf/vibechatting/$file"

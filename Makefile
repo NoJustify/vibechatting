@@ -22,4 +22,4 @@ check:  ## перевірити синтаксис
 
 dist: check  ## архів для релізу в dist/
 	@mkdir -p dist
-	tar czf dist/vibechatting.tar.gz --transform 's,^,vibechatting/,' *.py install.sh install.ps1 tests Makefile rules.md presets.json README.md LICENSE
+	tar czf dist/vibechatting.tar.gz --transform 's,^,vibechatting/,' *.py install.sh install.ps1 tests packaging Makefile rules.md presets.json README.md LICENSE

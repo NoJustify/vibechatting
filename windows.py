@@ -3,6 +3,7 @@ import ctypes
 import os
 import subprocess
 import sys
+import threading
 import time
 from ctypes import wintypes
 from pathlib import Path
@@ -11,7 +12,7 @@ import config
 from i18n import tr
 
 __all__ = ["setup", "notify", "screenshot", "microphones", "record_command", "stop_recording", "read_selection",
-           "key_code", "hotkey_owner", "apply_hotkeys", "listen_hotkeys"]
+           "key_code", "hotkey_owner", "apply_hotkeys", "start_hotkeys"]
 
 # Інакше дочірні процеси пишуть українською в кодуванні системи.
 os.environ["PYTHONUTF8"] = "1"
@@ -91,6 +92,16 @@ def listen_hotkeys(on_error):
             held = False
             child.stdin.close()
         time.sleep(0.02)
+
+
+def start_hotkeys(app, on_error):
+    """Клавіші слухає окремий потік; помилки показує головний: значком з іншого потоку користуватися не можна."""
+    from PyQt6.QtCore import QTimer
+    errors = []
+    threading.Thread(target=listen_hotkeys, args=(errors.append,), daemon=True).start()
+    timer = QTimer(app, interval=500)
+    timer.timeout.connect(lambda: errors and on_error(errors.pop(0)))
+    timer.start()
 
 
 def notify(title, text):

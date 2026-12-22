@@ -2,18 +2,19 @@
 pkgname=vibechatting
 pkgver=0.1.0
 pkgrel=1
-pkgdesc="Chat translation and Ukrainian dictation for KDE Plasma 6 (Wayland)"
+pkgdesc="Chat translation and Ukrainian dictation for KDE Plasma 6 and GNOME (Wayland)"
 arch=(any)
 url="https://github.com/NoJustify/vibechatting"
 license=(MIT)
-depends=(python python-pyqt6 python-gobject wl-clipboard spectacle pipewire-audio libpulse libnotify kconfig kservice)
-optdepends=('claude-code: translation')
+depends=(python python-pyqt6 python-gobject wl-clipboard pipewire-audio libpulse libnotify)
+optdepends=('claude-code: translation'
+            'spectacle: screenshots on KDE' 'kconfig: hotkeys on KDE' 'kservice: hotkeys on KDE')
 source=("$pkgname-$pkgver.tar.gz::$url/archive/refs/tags/v$pkgver.tar.gz")
 sha256sums=(SKIP)
 
 package() {
     cd "$pkgname-$pkgver"
-    for f in vibechatting system keys linux dictate hotkey config models settings i18n parakeet convert speedtest; do
+    for f in vibechatting system keys linux dictate hotkey config models settings i18n parakeet convert speedtest portal; do
         install -Dm644 "$f.py" "$pkgdir/usr/share/$pkgname/$f.py"
     done
     install -Dm644 -t "$pkgdir/usr/share/$pkgname" rules.md presets.json
