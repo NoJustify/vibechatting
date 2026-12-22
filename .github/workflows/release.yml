@@ -50,7 +50,7 @@ jobs:
           Copy-Item nuget\python\tools dist\app\python -Recurse
           dist\app\python\python.exe -m pip install --no-warn-script-location PyQt6 sounddevice
           if ($LASTEXITCODE -ne 0) { throw "pip" }
-          foreach ($f in "vibechatting","system","winkeys","windows","record","dictate","config","models","settings","i18n","parakeet","convert","speedtest") {
+          foreach ($f in "vibechatting","system","winkeys","windows","record","dictate","config","models","settings","i18n","parakeet","convert","speedtest","hold") {
             Copy-Item "$f.py" dist\app
           }
           Copy-Item rules.md, presets.json, LICENSE dist\app

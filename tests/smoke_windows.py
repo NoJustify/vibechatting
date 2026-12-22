@@ -21,6 +21,14 @@ for text in ("привіт, world 👋\nдругий рядок", ""):
     keys.clipboard_set(text, sensitive=True)
     assert (keys.clipboard_get() or "") == text, keys.clipboard_get()
 
+# Збереження й повернення всіх форматів буфера.
+custom = ctypes.windll.user32.RegisterClipboardFormatW("vibechatting-test")
+keys.clipboard_restore([(custom, b"\x00\x01data"), (keys.CF_UNICODETEXT, "привіт\0".encode("utf-16-le"))])
+saved = keys.clipboard_save()
+keys.clipboard_set("інше")
+keys.clipboard_restore(saved)
+assert keys.clipboard_get() == "привіт" and dict(keys.clipboard_save())[custom].startswith(b"\x00\x01data")
+
 assert ctypes.sizeof(keys.INPUT) == (40 if sys.maxsize > 2**32 else 28)
 for shortcut in config.DEFAULTS["hotkeys"].values():
     assert system.key_code(shortcut), shortcut

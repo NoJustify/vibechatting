@@ -10,6 +10,7 @@ import tempfile
 from pathlib import Path
 
 import config
+from hold import HoldToTalk
 from i18n import tr
 
 __all__ = ["setup", "notify", "screenshot", "microphones", "record_command", "stop_recording", "read_selection",
@@ -84,21 +85,18 @@ def start_hotkeys(app, on_error):
     target = carbon.GetApplicationEventTarget()
     modes = list(config.HOTKEY_NAMES)
     script = str(Path(__file__).with_name("vibechatting.py"))
-    state = {"stamp": None, "refs": [], "child": None}
+    talk = HoldToTalk([sys.executable, script, "dictate"])
+    state = {"stamp": None, "refs": []}
 
     def handle(_next, event, _data):
         key = HotKeyID()
         carbon.GetEventParameter(event, 0x2D2D2D2D, 0x686B6964, None, ctypes.sizeof(key), None,  # '----', 'hkid'
                                  ctypes.byref(key))
         mode, down = modes[key.id], carbon.GetEventKind(event) == PRESSED
-        child = state["child"]
-        if mode != "dictate":
-            if down:
-                subprocess.Popen([sys.executable, script, mode])
-        elif down and (child is None or child.poll() is not None):
-            state["child"] = subprocess.Popen([sys.executable, script, mode], stdin=subprocess.PIPE)
-        elif not down and child and not child.stdin.closed:
-            child.stdin.close()
+        if mode == "dictate":
+            talk.press() if down else talk.release()
+        elif down:
+            subprocess.Popen([sys.executable, script, mode])
         return 0
 
     handler = HANDLER(handle)

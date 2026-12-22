@@ -68,7 +68,8 @@ def read_selection():
 
 
 def stop_recording(process):
-    os.kill(process.processId(), signal.SIGINT)  # pw-record дописує заголовок WAV
+    if process.processId():  # 0 — запис уже завершився, а kill(0) убив би і нас самих
+        os.kill(process.processId(), signal.SIGINT)  # pw-record дописує заголовок WAV
 
 
 def record_command(path, microphone=""):

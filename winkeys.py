@@ -20,13 +20,18 @@ for function, result, arguments in (
         (user32.GetAsyncKeyState, ctypes.c_short, [ctypes.c_int]),
         (kernel32.GlobalAlloc, wintypes.HGLOBAL, [wintypes.UINT, ctypes.c_size_t]),
         (kernel32.GlobalLock, ctypes.c_void_p, [wintypes.HGLOBAL]),
-        (kernel32.GlobalUnlock, wintypes.BOOL, [wintypes.HGLOBAL])):
+        (kernel32.GlobalUnlock, wintypes.BOOL, [wintypes.HGLOBAL]),
+        (kernel32.GlobalSize, ctypes.c_size_t, [wintypes.HGLOBAL]),
+        (user32.EnumClipboardFormats, wintypes.UINT, [wintypes.UINT])):
     function.restype, function.argtypes = result, arguments
 
 CF_UNICODETEXT, GMEM_MOVEABLE, KEYUP = 13, 2, 2
 CTRL, SHIFT, ALT, LWIN, RWIN = 0x11, 0x10, 0x12, 0x5B, 0x5C
 A, C, V = 0x41, 0x43, 0x56
 RELEASE_DELAY = 0.2
+# Не копіюються як пам'ять: дескриптори GDI (Windows відтворить їх з інших форматів) і службові дані OLE.
+NOT_SAVED = {2, 3, 9, 14, 0x80, 0x82, 0x83, 0x8E,
+             *(user32.RegisterClipboardFormatW(name) for name in ("DataObject", "Ole Private Data"))}
 # Вікно, з якого нас викликали: запам'ятовуємо до появи власного.
 TARGET = user32.GetForegroundWindow()
 
@@ -115,10 +120,42 @@ def clipboard_set(text, sensitive=False):
         user32.CloseClipboard()
 
 
+def clipboard_save():
+    """[(формат, байти)] усього, що є в буфері, або None, якщо він порожній чи зайнятий."""
+    try:
+        _open()
+    except OSError:
+        return None
+    try:
+        saved, kind = [], 0
+        while kind := user32.EnumClipboardFormats(kind):
+            if kind in NOT_SAVED or 0x200 <= kind < 0x400:  # приватні формати програм
+                continue
+            handle = user32.GetClipboardData(kind)
+            size = kernel32.GlobalSize(handle) if handle else 0
+            pointer = kernel32.GlobalLock(handle) if size else None
+            if pointer:
+                saved.append((kind, ctypes.string_at(pointer, size)))
+                kernel32.GlobalUnlock(handle)
+        return saved or None
+    finally:
+        user32.CloseClipboard()
+
+
+def clipboard_restore(saved):
+    _open()
+    try:
+        user32.EmptyClipboard()
+        for kind, data in saved or []:
+            _put(kind, data)
+    finally:
+        user32.CloseClipboard()
+
+
 def _copy(keyboard, select_all_if_empty, delay):
     time.sleep(delay)
     wait_for_release()
-    before = clipboard_get()
+    before = clipboard_save()
     marker = "vibechatting-" + uuid.uuid4().hex
     clipboard_set(marker, sensitive=True)
 
@@ -133,7 +170,7 @@ def _copy(keyboard, select_all_if_empty, delay):
             keyboard.ctrl(A)
             text, whole = copied(), True
     finally:
-        clipboard_set(before)
+        clipboard_restore(before)
     return text, whole
 
 

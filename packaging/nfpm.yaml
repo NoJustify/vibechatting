@@ -22,6 +22,7 @@ contents:
   - {src: ./convert.py, dst: /usr/share/vibechatting/convert.py}
   - {src: ./speedtest.py, dst: /usr/share/vibechatting/speedtest.py}
   - {src: ./portal.py, dst: /usr/share/vibechatting/portal.py}
+  - {src: ./hold.py, dst: /usr/share/vibechatting/hold.py}
   - {src: ./rules.md, dst: /usr/share/vibechatting/rules.md}
   - {src: ./presets.json, dst: /usr/share/vibechatting/presets.json}
   - {src: ./packaging/linux/vibechatting, dst: /usr/bin/vibechatting, file_info: {mode: 0755}}

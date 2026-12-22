@@ -20,6 +20,14 @@ for text in ("привіт, world 👋\nдругий рядок", ""):
     keys.clipboard_set(text)
     assert (keys.clipboard_get() or "") == text, keys.clipboard_get()
 
+# Збереження й повернення всіх типів буфера.
+content = [[(b"public.png", b"\x89PNG\x00data")]]
+keys.clipboard_restore(content)
+saved = keys.clipboard_save()
+keys.clipboard_set("інше")
+keys.clipboard_restore(saved)
+assert dict(keys.clipboard_save()[0])[b"public.png"] == content[0][0][1], keys.clipboard_save()
+
 for shortcut in config.DEFAULTS["hotkeys"].values():
     assert system.key_code(shortcut), shortcut
 assert not system.key_code("Ctrl+Nope")

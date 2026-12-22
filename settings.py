@@ -298,6 +298,11 @@ class Settings(QDialog):
         QTimer.singleShot(TEST_SECONDS * 1000, self.recognize)
 
     def recognize(self):
+        if self.recorder.state() == QProcess.ProcessState.NotRunning:  # запис обірвався сам
+            self.test_status.setText(tr("Не вдалося увімкнути мікрофон."))
+            self.test.setEnabled(True)
+            self.audio_dir.cleanup()
+            return
         system.stop_recording(self.recorder)
         self.recorder.waitForFinished(3000)
         self.test_status.setText(tr("Розпізнаю…"))
@@ -338,9 +343,6 @@ class Settings(QDialog):
                          "microphone": self.microphone.currentData(),
                          "ui_language": "system" if self.system_language.isChecked() else self.language.currentData()}
         config.save(self.settings)
-        if self.settings["device"] == "gpu" and models.installed("parakeet-uk") and not models.gpu_ready():
-            self.save_status.setText(tr("Спершу натисніть «Протестувати»: це встановить підтримку відеокарти."))
-            return
         shown = i18n.language
         i18n.reload()
         try:
@@ -349,16 +351,21 @@ class Settings(QDialog):
             self.save_status.setText(tr("Збережено, але клавіші не призначені: {}").format(e))
             return
         model = self.settings["model"]
-        missing = model and not models.installed(model)
-        self.save_status.setText(tr("Збережено. Модель ще треба завантажити.") if missing else tr("✓ Збережено."))
+        if self.settings["device"] == "gpu" and models.installed("parakeet-uk") and not models.gpu_ready():
+            message = tr("Збережено. Щоб працювала відеокарта, натисніть «Протестувати».")
+        elif model and not models.installed(model):
+            message = tr("Збережено. Модель ще треба завантажити.")
+        else:
+            message = tr("✓ Збережено.")
+        self.save_status.setText(message)
         if i18n.language != shown:
-            self.reopen()
+            self.reopen(message)
 
-    def reopen(self):
+    def reopen(self, message):
         """Та сама розмова новою мовою: простіше збудувати вікно заново."""
         fresh = Settings()
         fresh.move(self.pos())
-        fresh.save_status.setText(tr("✓ Збережено."))
+        fresh.save_status.setText(message)
         QApplication.instance().settings_window = fresh  # інакше його прибере збирач сміття
         fresh.show()
         self.stop_processes()

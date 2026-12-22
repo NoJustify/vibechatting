@@ -4,7 +4,7 @@
 KDE: перекладачем керують ярлики .desktop, але вони не повідомляють про відпускання клавіш,
 тому клавішу диктування реєструємо самі.
 GNOME та інші: усі клавіші тримаємо тут, через портал GlobalShortcuts.
-Відпускання клавіші диктування передаємо запису, закриваючи його stdin.
+Відпускання клавіші диктування передаємо запису через його stdin (див. hold.py).
 """
 import subprocess
 import sys
@@ -13,24 +13,24 @@ from pathlib import Path
 from gi.repository import Gio, GLib
 
 import config
+from hold import HoldToTalk
 from i18n import tr
 import linux
 
 SCRIPT = str(Path(__file__).with_name("vibechatting.py"))
-child = None
+talk = HoldToTalk([sys.executable, SCRIPT, "dictate"])
 
 
 def pressed(mode):
-    global child
-    if mode != "dictate":
+    if mode == "dictate":
+        talk.press()
+    else:
         subprocess.Popen([sys.executable, SCRIPT, mode])
-    elif child is None or child.poll() is not None:
-        child = subprocess.Popen([sys.executable, SCRIPT, mode], stdin=subprocess.PIPE)
 
 
 def released(mode):
-    if mode == "dictate" and child and not child.stdin.closed:
-        child.stdin.close()
+    if mode == "dictate":
+        talk.release()
 
 
 def kde():

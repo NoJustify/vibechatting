@@ -8,7 +8,7 @@ rm -rf dist/dmg
 mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources/app"
 curl -fsSL "$python_url" | tar xz -C "$app/Contents/Resources"
 "$app/Contents/Resources/python/bin/python3" -m pip install -q PyQt6 sounddevice
-for f in vibechatting system mackeys mac record dictate config models settings i18n parakeet convert speedtest; do
+for f in vibechatting system mackeys mac record dictate config models settings i18n parakeet convert speedtest hold; do
     cp "$f.py" "$app/Contents/Resources/app/"
 done
 cp rules.md presets.json LICENSE "$app/Contents/Resources/app/"

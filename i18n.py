@@ -33,7 +33,8 @@ EN = {
     "{}: не вдалося запустити.": "{}: couldn't run.",
     "{}: запуск {} с; 10 с запису — {} с, 30 с — {} с.": "{}: start {} s; 10 s of audio — {} s, 30 s — {} s.",
     "Вибрано швидший варіант. Натисніть «Зберегти».": "The faster option is selected. Press “Save”.",
-    "Спершу натисніть «Протестувати»: це встановить підтримку відеокарти.": "Press “Test” first: it installs GPU support.",
+    "Збережено. Щоб працювала відеокарта, натисніть «Протестувати».":
+        "Saved. Press “Test” to set up the graphics card.",
     "Ctrl+Enter — {}, Esc — закрити": "Ctrl+Enter to {}, Esc to close",
     "Не вдалося розібрати відповідь: {}": "Couldn't parse the answer: {}",
     "«{}»: потрібна одна комбінація з Ctrl, Alt або Win.": "“{}”: needs a single combination with Ctrl, Alt or Win.",

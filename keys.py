@@ -90,13 +90,44 @@ def clipboard_set(text, sensitive=False):
     subprocess.run(args, input=text.encode(), timeout=3)
 
 
+def clipboard_save():
+    """Вміст буфера як (тип, байти, секретний) або None, якщо він порожній чи не читається.
+
+    wl-copy вміє віддавати лише один тип, тому беремо головний: файли, текст або картинку.
+    """
+    try:
+        listed = subprocess.run(["wl-paste", "--list-types"], capture_output=True, timeout=3)
+        types = listed.stdout.decode(errors="replace").splitlines() if listed.returncode == 0 else []
+        if not types:
+            return None
+        files = [t for t in types if t == "text/uri-list"]
+        text = [t for t in types if t.startswith("text/plain") or t == "UTF8_STRING"]
+        images = sorted((t for t in types if t.startswith("image/")), key=lambda t: t != "image/png")
+        kind = (files + text + images + types)[0]
+        result = subprocess.run(["wl-paste", "--no-newline", "--type", kind], capture_output=True, timeout=3)
+    except subprocess.TimeoutExpired:
+        return None
+    return (kind, result.stdout, "x-kde-passwordManagerHint" in types) if result.returncode == 0 else None
+
+
+def clipboard_restore(saved):
+    if saved is None:
+        subprocess.run(["wl-copy", "--clear"], timeout=3)
+        return
+    kind, data, secret = saved
+    args = ["wl-copy"] + (["--sensitive"] if secret else [])  # паролі не мають потрапити в історію
+    if not (kind.startswith("text/plain") or kind == "UTF8_STRING"):
+        args += ["--type", kind]
+    subprocess.run(args, input=data, timeout=3)
+
+
 def grab(keyboard, delay=RELEASE_DELAY):
     """Повертає (текст, чи_взято_все_поле). Виділене має пріоритет; інакше Ctrl+A, Ctrl+C.
 
-    Текстовий вміст буфера обміну після цього відновлюється.
+    Буфер обміну після цього відновлюється.
     """
     time.sleep(delay)
-    before = clipboard_get()
+    before = clipboard_save()
     marker = "vibechatting-" + uuid.uuid4().hex
     clipboard_set(marker, sensitive=True)
 
@@ -111,10 +142,7 @@ def grab(keyboard, delay=RELEASE_DELAY):
             keyboard.ctrl(A)
             text, whole = copied(), True
     finally:
-        if before is None:
-            subprocess.run(["wl-copy", "--clear"], timeout=3)
-        else:
-            clipboard_set(before)
+        clipboard_restore(before)
     return text, whole
 
 
@@ -124,17 +152,14 @@ def copy_selection(keyboard, delay=RELEASE_DELAY):
     Primary selection для цього не годиться: вона пам'ятає й давно зняте виділення.
     """
     time.sleep(delay)
-    before = clipboard_get()
+    before = clipboard_save()
     marker = "vibechatting-" + uuid.uuid4().hex
     clipboard_set(marker, sensitive=True)
     try:
         keyboard.ctrl(C)
         text = clipboard_get()
     finally:
-        if before is None:
-            subprocess.run(["wl-copy", "--clear"], timeout=3)
-        else:
-            clipboard_set(before)
+        clipboard_restore(before)
     return "" if text in (None, marker) else text.strip()
 
 

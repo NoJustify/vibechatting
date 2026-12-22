@@ -14,6 +14,7 @@ import subprocess
 import sys
 import tempfile
 import threading
+import time
 from pathlib import Path
 
 from PyQt6.QtCore import QProcess, QProcessEnvironment, Qt, QTimer
@@ -280,6 +281,8 @@ class Window(QWidget):
         self.recorder = QProcess(self)
         self.recorder.start(*system.record_command(self.audio, config.load()["microphone"]))
         if not self.recorder.waitForStarted(3000):
+            self.recorder = None
+            self.audio_dir.cleanup()
             self.status.setText(tr("Не вдалося увімкнути мікрофон."))
             return
         # Модель завантажується, поки ви говорите.
@@ -335,6 +338,7 @@ class Window(QWidget):
         self.run("translate")
 
     def closeEvent(self, event):
+        self.stop_claude()
         self.stop_recorder()
         if self.worker:
             self.worker.finished.disconnect()
@@ -413,6 +417,8 @@ class Window(QWidget):
         self.proc = QProcess(self)
         self.proc.setProcessEnvironment(claude_env())
         self.proc.setWorkingDirectory(tempfile.gettempdir())
+        self.output, self.result = b"", None
+        self.proc.readyReadStandardOutput.connect(self.read_output)
         self.proc.finished.connect(self.on_finished)
         self.proc.errorOccurred.connect(self.on_error)
         self.proc.start(config.claude() or "claude", claude_args())
@@ -424,50 +430,80 @@ class Window(QWidget):
         self.copy_button.setEnabled(not busy)
         self.combo.setEnabled(not busy)
 
-    def done_waiting(self):
-        self.timer.stop()
+    def stop_claude(self):
+        """Зупиняє claude, якщо він ще працює. Повертає те, що він написав у stderr."""
         proc, self.proc = self.proc, None
+        if not proc:
+            return ""
+        self.timer.stop()
+        proc.blockSignals(True)
+        if proc.state() != QProcess.ProcessState.NotRunning:
+            proc.kill()
+            proc.waitForFinished(2000)
+        err = bytes(proc.readAllStandardError()).decode(errors="replace").strip()
+        proc.deleteLater()
         self.set_busy(False)
-        return proc
+        return err
 
     def on_error(self, error):
         if error == QProcess.ProcessError.FailedToStart and self.proc:
-            self.done_waiting()
+            self.stop_claude()
             self.status.setText(tr("Не вдалося запустити claude. Перевірте, чи встановлений Claude Code."))
 
     def on_timeout(self):
-        proc = self.done_waiting()
-        proc.finished.disconnect()
-        proc.kill()
+        self.stop_claude()
         self.status.setText(tr("Claude не відповів за 90 секунд."))
 
-    def on_finished(self):
+    def answer_key(self):
+        return {"ask": "answer", "fix": "reply" if self.mode == "theirs" else "translation"}.get(
+            self.action, "translation")
+
+    def read_output(self):
+        """Відповідь беремо, щойно вона прийшла: після неї claude ще кілька секунд завершується."""
         if not self.proc:
             return
-        proc = self.done_waiting()
-        out = bytes(proc.readAllStandardOutput()).decode(errors="replace")
-        err = bytes(proc.readAllStandardError()).decode(errors="replace").strip()
-        result = None
-        for line in out.splitlines():
+        *lines, self.output = (self.output + bytes(self.proc.readAllStandardOutput())).split(b"\n")
+        for line in lines:
             try:
                 event = json.loads(line)
+                if event["type"] == "result":
+                    self.result = event
+                    continue
+                if event["type"] != "assistant":
+                    continue
+                text = "".join(part["text"] for part in event["message"]["content"] if part["type"] == "text")
+                data = parse_answer(text, self.answer_key())
+            except (ValueError, KeyError, TypeError):
+                continue  # не відповідь (або помилка): чекаємо на підсумок
+            self.stop_claude()
+            self.show_answer(data)
+            return
+
+    def on_finished(self):
+        self.read_output()
+        if not self.proc:
+            return
+        err = self.stop_claude()
+        result = self.result
+        if not result and self.output:
+            try:
+                result = json.loads(self.output)
             except ValueError:
-                continue
-            if event.get("type") == "result":
-                result = event
-        if not result or result.get("is_error"):
+                pass
+        if not result or result.get("type") != "result" or result.get("is_error"):
             message = (result or {}).get("result") or err or tr("claude завершився без відповіді")
             self.status.setText(tr("Помилка: ") + message[:500])
             return
-        key = {"ask": "answer", "fix": "reply" if self.mode == "theirs" else "translation"}.get(
-            self.action, "translation")
         try:
-            data = parse_answer(result.get("result", ""), key)
+            data = parse_answer(result.get("result", ""), self.answer_key())
         except ValueError as e:
             self.status.setText(tr("Не вдалося розібрати відповідь: {}").format(e))
             self.answer.setText(result.get("result", ""))
             self.answer.show()
             return
+        self.show_answer(data)
+
+    def show_answer(self, data):
         self.status.setText("")
         (self.question if self.action == "ask" else self.fix).clear()
         if self.pending:
@@ -533,6 +569,12 @@ class DictationWindow(Window):
         if self.worker:
             self.worker.readyReadStandardError.connect(self.show_partial)
             self.partial_timer.start()
+        else:
+            QTimer.singleShot(3000, self.close)
+
+    def idle(self):
+        """Ні запису, ні розпізнавання: вікно лише показує повідомлення."""
+        return not (self.recorder or self.worker)
 
     def ask_partial(self):
         if self.recorder and self.worker and not self.waiting:
@@ -561,13 +603,30 @@ class DictationWindow(Window):
         pass
 
     def run(self, action, text=""):
-        keys.clipboard_set(self.selected)
         self.accepted = True
         self.close()
 
 
+def paste_dictation(text, notify):
+    """Вставляє надиктоване в поле й повертає в буфер обміну те, що там було."""
+    try:
+        # Портал відкриваємо після запису, щоб мікрофон вмикався без затримки.
+        keyboard = keys.Keyboard(CONFIG / "portal_token_dictate")
+        previous = keys.clipboard_save()
+        keys.clipboard_set(text)
+        keys.paste(keyboard, False)
+    except Exception as e:
+        print(f"vibechatting: клавіатура недоступна: {e}", file=sys.stderr)
+        keys.clipboard_set(text)
+        notify(tr("Текст у буфері: вставте Ctrl+V."))
+        return
+    if previous:
+        time.sleep(0.5)  # програма читає буфер уже після Ctrl+V
+        keys.clipboard_restore(previous)
+
+
 def dictation_main():
-    """Пише, доки служба hotkey.py не закриє stdin (клавіші відпущено)."""
+    """Пише, доки служба клавіш не напише в stdin (клавіші відпущено) чи не закриє його."""
     def notify(text):
         system.notify(tr("Диктування"), text)
 
@@ -580,25 +639,39 @@ def dictation_main():
     window.show()
     window.start_dictation()
 
-    def release():
-        released.stop()
-        # Трохи дописуємо, щоб не обрізати кінець останнього слова.
-        QTimer.singleShot(250, window.stop_dictation)
+    released, again = threading.Event(), threading.Event()
+
+    def listen():
+        # os.read, а не sys.stdin: потік, заблокований у sys.stdin, аварійно валить Python при виході.
+        received = b""
+        try:
+            while chunk := os.read(0, 100):
+                released.set()
+                received += chunk
+                if b"again" in received:
+                    again.set()
+        except OSError:
+            pass
+        released.set()
+
+    stopping = []
+
+    def check():
+        if released.is_set() and not stopping:
+            stopping.append(True)
+            # Трохи дописуємо, щоб не обрізати кінець останнього слова.
+            QTimer.singleShot(250, window.stop_dictation)
+        if again.is_set() and window.idle():
+            window.close()  # клавішу натиснули знову: повідомлення не повинно її затримувати
 
     # Потік, а не QSocketNotifier: той не вміє стежити за каналом у Windows.
-    closed = threading.Event()
-    threading.Thread(target=lambda: (sys.stdin.read(), closed.set()), daemon=True).start()
-    released = QTimer(interval=30)
-    released.timeout.connect(lambda: closed.is_set() and release())
-    released.start()
+    threading.Thread(target=listen, daemon=True).start()
+    timer = QTimer(interval=30)
+    timer.timeout.connect(check)
+    timer.start()
     app.exec()
     if window.accepted:
-        # Портал відкриваємо після запису, щоб мікрофон вмикався без затримки.
-        try:
-            keys.paste(keys.Keyboard(CONFIG / "portal_token_dictate"), False)
-        except Exception as e:
-            print(f"vibechatting: клавіатура недоступна: {e}", file=sys.stderr)
-            notify(tr("Текст у буфері: вставте Ctrl+V."))
+        paste_dictation(window.selected, notify)
 
 
 def main():

@@ -9,6 +9,7 @@ from ctypes import wintypes
 from pathlib import Path
 
 import config
+from hold import HoldToTalk
 from i18n import tr
 
 __all__ = ["setup", "notify", "screenshot", "microphones", "record_command", "stop_recording", "read_selection",
@@ -67,7 +68,8 @@ def listen_hotkeys(on_error):
     """Нескінченний цикл для окремого потоку: реєструє клавіші й запускає vibechatting.py."""
     modes = list(config.HOTKEY_NAMES)
     script = str(Path(__file__).with_name("vibechatting.py"))
-    stamp, held, child, held_key = object(), False, None, 0
+    talk = HoldToTalk([sys.executable, script, "dictate"])
+    stamp, held, held_key = object(), False, 0
     message = wintypes.MSG()
     while True:
         current = config.SETTINGS.stat().st_mtime if config.SETTINGS.exists() else 0
@@ -85,12 +87,12 @@ def listen_hotkeys(on_error):
             user32.AllowSetForegroundWindow(-1)  # щоб нове вікно вийшло наперед
             if mode != "dictate":
                 subprocess.Popen([sys.executable, script, mode])
-            elif child is None or child.poll() is not None:
-                child = subprocess.Popen([sys.executable, script, mode], stdin=subprocess.PIPE)
+            else:
+                talk.press()
                 held, held_key = True, message.lParam >> 16 & 0xFFFF
         if held and not user32.GetAsyncKeyState(held_key) & 0x8000:
             held = False
-            child.stdin.close()
+            talk.release()
         time.sleep(0.02)
 
 

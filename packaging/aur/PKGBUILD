@@ -14,7 +14,7 @@ sha256sums=(SKIP)
 
 package() {
     cd "$pkgname-$pkgver"
-    for f in vibechatting system keys linux dictate hotkey config models settings i18n parakeet convert speedtest portal; do
+    for f in vibechatting system keys linux dictate hotkey config models settings i18n parakeet convert speedtest portal hold; do
         install -Dm644 "$f.py" "$pkgdir/usr/share/$pkgname/$f.py"
     done
     install -Dm644 -t "$pkgdir/usr/share/$pkgname" rules.md presets.json

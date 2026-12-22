@@ -59,10 +59,67 @@ def clipboard_set(text, sensitive=False):
     subprocess.run(["pbcopy"], input=(text or "").encode(), env=UTF8, timeout=3)
 
 
+def _objc():
+    objc = ctypes.CDLL(ctypes.util.find_library("objc"))
+    ctypes.CDLL(ctypes.util.find_library("AppKit"))  # без нього немає класу NSPasteboard
+    for function in (objc.objc_getClass, objc.sel_registerName):
+        function.restype, function.argtypes = ctypes.c_void_p, [ctypes.c_char_p]
+    return objc
+
+
+def _send(receiver, selector, *args, types=(), result=ctypes.c_void_p):
+    """[receiver selector:args] — кожному виклику потрібні свої точні типи."""
+    objc = _objc()
+    send = ctypes.cast(objc.objc_msgSend, ctypes.CFUNCTYPE(result, ctypes.c_void_p, ctypes.c_void_p, *types))
+    return send(receiver, objc.sel_registerName(selector), *args)
+
+
+def _class(name):
+    return _objc().objc_getClass(name)
+
+
+def _items(array):
+    count = _send(array, b"count", result=ctypes.c_size_t) if array else 0
+    return [_send(array, b"objectAtIndex:", i, types=[ctypes.c_size_t]) for i in range(count)]
+
+
+def clipboard_save():
+    """[[(тип, байти)]] — по списку на кожен елемент буфера, або None, якщо він порожній."""
+    pasteboard = _send(_class(b"NSPasteboard"), b"generalPasteboard")
+    saved = []
+    for item in _items(_send(pasteboard, b"pasteboardItems")):
+        formats = []
+        for kind in _items(_send(item, b"types")):
+            data = _send(item, b"dataForType:", kind, types=[ctypes.c_void_p])
+            if data:
+                size = _send(data, b"length", result=ctypes.c_size_t)
+                name = _send(kind, b"UTF8String", result=ctypes.c_char_p)
+                formats.append((name, ctypes.string_at(_send(data, b"bytes"), size) if size else b""))
+        if formats:
+            saved.append(formats)
+    return saved or None
+
+
+def clipboard_restore(saved):
+    pasteboard = _send(_class(b"NSPasteboard"), b"generalPasteboard")
+    _send(pasteboard, b"clearContents", result=ctypes.c_long)
+    items = _send(_class(b"NSMutableArray"), b"array")
+    for formats in saved or []:
+        item = _send(_send(_class(b"NSPasteboardItem"), b"alloc"), b"init")
+        for name, data in formats:
+            kind = _send(_class(b"NSString"), b"stringWithUTF8String:", name, types=[ctypes.c_char_p])
+            value = _send(_class(b"NSData"), b"dataWithBytes:length:", data, len(data),
+                          types=[ctypes.c_char_p, ctypes.c_size_t])
+            _send(item, b"setData:forType:", value, kind, types=[ctypes.c_void_p] * 2, result=ctypes.c_bool)
+        _send(items, b"addObject:", item, types=[ctypes.c_void_p], result=None)
+    if saved:
+        _send(pasteboard, b"writeObjects:", items, types=[ctypes.c_void_p], result=ctypes.c_bool)
+
+
 def _copy(keyboard, select_all_if_empty, delay):
     time.sleep(delay)
     wait_for_release()
-    before = clipboard_get()
+    before = clipboard_save()
     marker = "vibechatting-" + uuid.uuid4().hex
     clipboard_set(marker)
 
@@ -77,7 +134,7 @@ def _copy(keyboard, select_all_if_empty, delay):
             keyboard.ctrl(A)
             text, whole = copied(), True
     finally:
-        clipboard_set(before)
+        clipboard_restore(before)
     return text, whole
 
 
